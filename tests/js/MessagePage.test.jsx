@@ -93,7 +93,7 @@ it('renders the authenticated name, real conversations and green/red indicators'
     expect(screen.getByText(/maksimal 100 pesan terbaru/)).toBeVisible();
 });
 
-it('loads the thread, renders bubbles and timestamps, then marks reads up to the last visible incoming id', async () => {
+it('loads the thread, renders bubbles and timestamps, then marks the conversation read up to the highest loaded id', async () => {
     const fetch = stubFetch((url, options = {}) => {
         const method = options.method ?? 'GET';
         if (url.startsWith('/messaging/conversations')) return json({ data: [conversation()], unread_count: 1 });
@@ -136,7 +136,7 @@ it('loads the thread, renders bubbles and timestamps, then marks reads up to the
         expect(call).toBeTruthy();
         expect(call[1].method).toBe('POST');
         expect(call[1].headers['X-CSRF-TOKEN']).toBe('csrf-test-token');
-        expect(JSON.parse(call[1].body)).toEqual({ through_id: 10 });
+        expect(JSON.parse(call[1].body)).toEqual({ through_id: 11 });
     });
 });
 
@@ -461,7 +461,7 @@ it('ignores a delayed thread GET that resolves after a successful send', async (
     expect(document.querySelectorAll('.message-bubble')).toHaveLength(1);
 });
 
-it('marks the whole loaded conversation read explicitly through the highest loaded id', async () => {
+it('marks the conversation read automatically on open through the highest loaded id', async () => {
     const fetch = stubFetch((url, options = {}) => {
         const method = options.method ?? 'GET';
         if (url.startsWith('/messaging/conversations')) return json({ data: [conversation({ status: 'unread', unread_count: 1 })], unread_count: 1 });
@@ -485,7 +485,7 @@ it('marks the whole loaded conversation read explicitly through the highest load
     fireEvent.click(await screen.findByRole('button', { name: /Henry Dholi/ }));
 
     await screen.findByText('Pesan keluar baru');
-    fireEvent.click(screen.getByRole('button', { name: 'Tandai percakapan dibaca' }));
+    expect(screen.queryByRole('button', { name: 'Tandai percakapan dibaca' })).not.toBeInTheDocument();
 
     await waitFor(() => {
         const call = fetch.mock.calls.find(([url]) => url === '/messaging/users/2/read');
