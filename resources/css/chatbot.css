@@ -1,0 +1,12 @@
+/* ===== Dashboard > AI Chatbot ===== */
+.chatbot-log { max-width: 780px; max-height: 420px; margin: 0 auto 14px; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; text-align: left; background: #fff; border: 1px solid #e7e9ed; border-radius: 8px; box-shadow: 0 5px 9px #0000000d; }
+.chatbot-msg { max-width: 85%; padding: 9px 13px; border-radius: 12px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chatbot-msg.is-user { align-self: flex-end; background: #f13d31; color: #fff; border-bottom-right-radius: 3px; }
+.chatbot-msg.is-assistant { align-self: flex-start; background: #eff4fc; color: #1f2937; border-bottom-left-radius: 3px; }
+.chatbot-msg.is-typing { color: #61748d; font-style: italic; }
+.chatbot-suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 780px; margin: 0 auto 14px; }
+.chatbot-suggestions button { padding: 6px 12px; font-size: 13px; color: #c22a20; background: #fff; border: 1px solid #f3b5af; border-radius: 999px; }
+.chatbot-suggestions button:hover { background: #fff3f2; }
+.chatbot-error { max-width: 780px; margin: 0 auto 10px; color: #c22a20; font-size: 13px; }
+.dashboard-search button.chatbot-reset { background: transparent; color: #61748d; font-size: 20px; }
+.dashboard-search button:disabled { opacity: .55; cursor: not-allowed; }
