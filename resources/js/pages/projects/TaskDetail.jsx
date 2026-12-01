@@ -475,6 +475,11 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
     const [attachments, setAttachments] = useState([]);
     const [pending, setPending] = useState([]);
     const [fileError, setFileError] = useState('');
+    // Submit File: berkas hasil kerja, dikirim terpisah dari Save Changes.
+    const [submitPending, setSubmitPending] = useState([]);
+    const [submitError, setSubmitError] = useState('');
+    const [submitNotice, setSubmitNotice] = useState('');
+    const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [saving, setSaving] = useState(false);
@@ -496,6 +501,8 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
     // Hanya Admin & Project Manager boleh menghapus Submitted Files. `can.delete`
     // dari server adalah sumber kebenarannya; canManage sebagai cadangan.
     const canDeleteSubmission = task?.can?.delete ?? canManage;
+    // Mengumpulkan berkas butuh izin task.update (Staff anggota project juga punya).
+    const canSubmit = Boolean(task) && (task.can?.update ?? true);
     // Tab activity task hanya menampilkan aktivitas yang terkait task ini.
     const taskActivities = useMemo(
         () => (activities ?? []).filter(activity => Number(activity.task_id) === Number(taskId)),
@@ -562,6 +569,7 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
         localDirty.current = false;
         dirtyRef.current = false;
         setPending([]); setFileError(''); setError(''); setNotice('');
+        setSubmitPending([]); setSubmitError(''); setSubmitNotice('');
         setTab(new URLSearchParams(window.location.search).get('tab') === 'comments' ? 'comments' : 'project-info');
     }, [taskId, dirtyRef]);
 
@@ -583,6 +591,37 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
             dirtyRef.current = true;
         }
         event.target.value = '';
+    }
+
+    function onSubmitFiles(event) {
+        const files = Array.from(event.target.files ?? []);
+        const tooBig = files.filter(file => file.size > MAX_FILE_BYTES);
+        setSubmitError(tooBig.length ? `${tooBig.map(file => file.name).join(', ')} melebihi batas 10 MB per file.` : '');
+        setSubmitNotice('');
+        const accepted = files.filter(file => file.size <= MAX_FILE_BYTES);
+        if (accepted.length) setSubmitPending(current => [...current, ...accepted]);
+        event.target.value = '';
+    }
+
+    // Berkas langsung diunggah sebagai kind=submission tanpa menyentuh draft form,
+    // sehingga Staff bisa mengumpulkan tanpa ikut menyimpan field task lainnya.
+    async function submitFiles() {
+        if (submitting || !submitPending.length) return;
+        setSubmitting(true); setSubmitError(''); setSubmitNotice('');
+        try {
+            const response = await projectsApi.uploadAttachments(taskId, submitPending, 'submission');
+            const created = response?.data ?? response?.attachments ?? [];
+            setSubmitPending([]);
+            if (Array.isArray(created) && created.length) {
+                setAttachments(current => [...current.filter(item => !created.some(fresh => fresh.id === item.id)), ...created]);
+            }
+            setSubmitNotice('Berkas berhasil dikumpulkan.');
+            notifyProjectsChanged();
+        } catch (failure) {
+            setSubmitError(failure.message);
+        } finally {
+            setSubmitting(false);
+        }
     }
 
     async function removeAttachment(attachment) {
@@ -739,6 +778,34 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
                                     onRemove={removeAttachment}
                                 />)}
                             </ul>}
+
+                        {canSubmit && <div className="projects-submit" role="group" aria-label="Submit File">
+                            <div className="projects-file-box">
+                                <h4 className="projects-file-title">Submit File</h4>
+                                <div className="projects-file-row">
+                                    <span>Attach file</span>
+                                    <span className="projects-file-choose">
+                                        Choose file
+                                        <input type="file" multiple aria-label="Choose file to submit" disabled={submitting} onChange={onSubmitFiles} />
+                                    </span>
+                                    <span className="projects-file-name">{submitPending.length ? submitPending.map(file => file.name).join(', ') : 'No file chosen'}</span>
+                                </div>
+                                <p className="projects-file-limit">Max 10 MB</p>
+                                {submitPending.length > 0 && <ul className="projects-file-list">
+                                    {submitPending.map((file, index) => <li key={`${file.name}-${index}`}>
+                                        <span>{file.name} <small>{formatFileSize(file.size)}</small></span>
+                                        <button type="button" aria-label={`Batal kumpulkan ${file.name}`} disabled={submitting} onClick={() => setSubmitPending(current => current.filter((_, i) => i !== index))}>×</button>
+                                    </li>)}
+                                </ul>}
+                            </div>
+                            {submitError && <p className="projects-error" role="alert">{submitError}</p>}
+                            {submitNotice && <p className="projects-notice" role="status">{submitNotice}</p>}
+                            <div className="projects-submit-actions">
+                                <button type="button" className="projects-primary" disabled={submitting || submitPending.length === 0} onClick={submitFiles}>
+                                    {submitting ? 'Mengirim…' : 'Submit File'}
+                                </button>
+                            </div>
+                        </div>}
                     </section>
 
                     {error && <p className="projects-error" role="alert">{error}</p>}

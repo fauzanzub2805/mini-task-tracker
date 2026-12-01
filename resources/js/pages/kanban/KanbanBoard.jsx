@@ -177,11 +177,11 @@ export function KanbanBoard({ user = null }) {
         moveTask(rows.find(task => task.id === id), status);
     }
 
-    // Kartu task membuka halaman My Tasks task tersebut (detail task).
+    // Kartu task membuka halaman detail task (Task Info).
     function openTask(task) {
         if (!task?.id) return;
         const projectId = task.project_id ?? task.project?.id;
-        const to = `/projects/${projectId}/tasks/${task.id}?view=mytask`;
+        const to = `/projects/${projectId}/tasks/${task.id}`;
         if (typeof window !== 'undefined' && window.history?.pushState) {
             window.history.pushState({}, '', to);
             window.dispatchEvent(new Event('app:navigate'));
