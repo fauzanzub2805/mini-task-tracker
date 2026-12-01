@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { initials } from '../../lib/format.js';
 import { FilterMenu, OptionList } from '../projects/TaskFilters.jsx';
-import { parseISODate, priorityLabel, projectsApi, statusLabel, STATUS_OPTIONS } from '../projects/projectsApi.js';
+import { parseISODate, priorityKey, priorityLabel, projectsApi, statusLabel, STATUS_OPTIONS } from '../projects/projectsApi.js';
 
 const DAY_MS = 86400000;
 // Lebar minimum linimasa agar chart tetap mengisi kartu pada rentang pendek.
@@ -166,6 +167,21 @@ function rangeText(row) {
     return `${longDate.format(dateOfDay(row.start))} sampai ${longDate.format(dateOfDay(row.end))}`;
 }
 
+// Sama seperti kartu Kanban: maksimal 2 avatar, sisanya diringkas jadi "+N".
+const AVATAR_LIMIT = 2;
+
+/** Avatar inisial assignee; hiasan saja karena namanya sudah ada di teks baris. */
+function AssigneeAvatars({ names }) {
+    const shown = names.slice(0, AVATAR_LIMIT);
+    const extra = names.length - shown.length;
+    return <span className={`kanban-assignees${names.length ? '' : ' is-unassigned'}`} aria-hidden="true">
+        {names.length
+            ? shown.map((name, index) => <span key={`${name}-${index}`} className="kanban-avatar" style={{ zIndex: shown.length - index }}>{initials(name)}</span>)
+            : <span className="kanban-avatar">?</span>}
+        {extra > 0 && <span className="kanban-avatar kanban-avatar-more" style={{ zIndex: 0 }}>{`+${extra}`}</span>}
+    </span>;
+}
+
 function GanttRow({ row, mode, timeline, onOpen }) {
     const { dayWidth, first, todayOffset } = timeline;
     const dated = row.end !== null;
@@ -186,8 +202,13 @@ function GanttRow({ row, mode, timeline, onOpen }) {
     return <div className={`gantt-row gantt-tone-${row.tone}${row.overdue ? ' is-overdue' : ''}`} role="listitem">
         <div className="gantt-label">
             <button type="button" className="gantt-row-button" aria-label={label} onClick={() => onOpen(row)}>
-                <strong>{row.name}</strong>
-                <small>{meta}</small>
+                {/* Inisial project berwarna sama dengan Progress Table di Dashboard. */}
+                {mode === 'projects' && <span className={`task-dot task-dot-${row.id % 5}`} aria-hidden="true">{row.name.trim().slice(0, 1)}</span>}
+                <span className="gantt-row-text">
+                    <strong>{row.name}</strong>
+                    <small>{meta}</small>
+                </span>
+                {mode === 'tasks' && <AssigneeAvatars names={row.assignees} />}
             </button>
         </div>
         <div className="gantt-track" style={{ width: timeline.width }}>
@@ -199,7 +220,7 @@ function GanttRow({ row, mode, timeline, onOpen }) {
                 <span className="gantt-bar-note" style={{ left: left + width }}>
                     {shortDate.format(dateOfDay(row.end))}
                     {row.progress !== null && row.total > 0 && ` · ${percent}%`}
-                    {mode === 'tasks' && row.priority?.name && ` · ${priorityLabel(row.priority)}`}
+                    {mode === 'tasks' && row.priority?.name && <span className={`projects-priority-pill priority-${priorityKey(row.priority)}`}>{priorityLabel(row.priority)}</span>}
                     {row.overdue && <em className="gantt-overdue">Overdue</em>}
                 </span>
             </>}
@@ -348,8 +369,9 @@ export function GanttCalendar() {
     const scaleOptions = [{ value: 'auto', label: 'Auto' }, ...Object.entries(GANTT_SCALES).map(([value, option]) => ({ value, label: option.label }))];
     const scaleLabel = scale === 'auto' ? `Scale: Auto (${GANTT_SCALES[timeline.scale].label})` : `Scale: ${GANTT_SCALES[scale].label}`;
     const legend = mode === 'projects'
-        ? [{ tone: 'project', label: 'Rentang project · bagian pekat = task selesai' }]
-        : STATUS_OPTIONS.map(option => ({ tone: STATUS_TONES[option.value], label: option.label }));
+        ? [{ key: 'range', tone: 'project', label: 'Rentang project' }, { key: 'done', tone: 'project', solid: true, label: 'Task selesai' }]
+        : STATUS_OPTIONS.map(option => ({ key: option.value, tone: STATUS_TONES[option.value], label: option.label }));
+    const cardTitle = mode === 'projects' ? 'All Projects' : activeProject?.name ?? 'Task Timeline';
     const emptyText = mode === 'projects' ? 'Belum ada project.' : activeProject ? 'Project ini belum memiliki task.' : 'Belum ada project.';
 
     return <div className="gantt-page">
@@ -384,10 +406,13 @@ export function GanttCalendar() {
 
         {!loading && <section className="gantt-card" aria-label={mode === 'projects' ? 'Gantt chart deadline project' : `Gantt chart task ${activeProject?.name ?? ''}`.trim()}>
             <div className="gantt-card-head">
-                <p className="gantt-summary">{mode === 'tasks' && activeProject ? <><strong>{activeProject.name}</strong> · </> : null}{summary}</p>
+                <div className="gantt-card-title">
+                    <h2>{cardTitle}</h2>
+                    <p className="gantt-summary">{summary}</p>
+                </div>
                 <ul className="gantt-legend" aria-label="Keterangan warna">
-                    {legend.map(item => <li key={item.tone} className={`gantt-tone-${item.tone}`}><span className="gantt-swatch" aria-hidden="true" />{item.label}</li>)}
-                    <li><span className="gantt-swatch gantt-swatch-today" aria-hidden="true" />Hari ini</li>
+                    {legend.map(item => <li key={item.key} className={`gantt-tone-${item.tone}${item.solid ? ' is-solid' : ''}`}><span className="gantt-swatch" aria-hidden="true" />{item.label}</li>)}
+                    <li className="gantt-legend-today"><span className="gantt-swatch gantt-swatch-today" aria-hidden="true" />Hari ini</li>
                 </ul>
             </div>
 
