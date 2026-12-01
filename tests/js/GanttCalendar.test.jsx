@@ -173,5 +173,5 @@ it('replaces the Calendar placeholder and opens task detail from a task bar', as
     fireEvent.click(await screen.findByRole('button', { name: /^Task Perbaikan Alur/ }));
 
     expect(window.location.pathname).toBe('/projects/1/tasks/12');
-    expect(window.location.search).toBe('?view=mytask');
+    expect(window.location.search).toBe('');
 });

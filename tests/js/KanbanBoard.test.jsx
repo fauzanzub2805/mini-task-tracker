@@ -216,14 +216,15 @@ it('filters cards by priority through the shared bar', async () => {    setup();
     expect(screen.getByRole('region', { name: 'Open Task, 0 task' })).toBeInTheDocument();
 });
 
-it('opens the task detail page (My Tasks) when a card is clicked', async () => {
+it('opens the task detail page (Task Info) when a card is clicked', async () => {
     window.history.replaceState({}, '', '/kanban');
     setup();
     render(<DashboardApp user={{ id: 2, name: 'Dewi Anggraini', roles: ['staff'] }} page="kanban" />);
 
     fireEvent.click(await screen.findByLabelText('Task Revisi Fitur'));
 
-    expect(await screen.findByRole('heading', { name: 'My Tasks → Revisi Fitur', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Revisi Fitur', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Task Info' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/projects/1/tasks/11');
-    expect(window.location.search).toBe('?view=mytask');
+    expect(window.location.search).toBe('');
 });

@@ -348,7 +348,7 @@ export function GanttCalendar() {
             return;
         }
         // Detail task adalah tempat due date diatur.
-        const to = `/projects/${row.projectId ?? activeProject?.id}/tasks/${row.id}?view=mytask`;
+        const to = `/projects/${row.projectId ?? activeProject?.id}/tasks/${row.id}`;
         if (window.history?.pushState) {
             window.history.pushState({}, '', to);
             window.dispatchEvent(new Event('app:navigate'));

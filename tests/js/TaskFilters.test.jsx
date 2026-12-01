@@ -217,16 +217,18 @@ it('hides Create New Project on the Teams page but keeps it on the project list'
     expect(await screen.findByRole('button', { name: 'Create New Project' })).toBeInTheDocument();
 });
 
-it('shows the filter bar on the My Tasks detail page and opens the filtered list', async () => {
+it('opens the Task Info page from a row of the My Tasks list', async () => {
+    setup();
+    await openMyTasks();
+
+    expect(await screen.findByRole('link', { name: 'Fiksasi Tim' })).toHaveAttribute('href', '/projects/1/tasks/11');
+});
+
+it('sends old ?view=mytask links to the Task Info page', async () => {
     setup();
     render(<ProjectsPage user={staff} path="/projects/1/tasks/11?view=mytask" />);
 
-    await screen.findByRole('heading', { name: 'My Tasks → Fiksasi Tim', level: 1 });
-    await screen.findByRole('heading', { name: 'Fiksasi Tim', level: 2 });
-    expect(screen.getByRole('group', { name: 'Filter task' })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Assigned to me' }));
-
-    await screen.findByRole('heading', { name: 'My Tasks', level: 1 });
-    await waitFor(() => expect(rows()).toEqual(['Fiksasi Tim']));
+    await screen.findByRole('heading', { name: 'Fiksasi Tim', level: 1 });
+    expect(await screen.findByRole('tab', { name: 'Task Info' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Filter task' })).toBeNull();
 });

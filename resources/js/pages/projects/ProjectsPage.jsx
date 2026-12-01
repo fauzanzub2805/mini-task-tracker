@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, ProjectDetail } from './ProjectDetail.jsx';
 import { TaskDetail } from './TaskDetail.jsx';
-import { MyTaskDetail } from './MyTaskDetail.jsx';
 import { ProjectImageField } from './ProjectImageField.jsx';
 import { DEFAULT_TASK_FILTERS, filterTasks, filtersFromQuery, TaskFilters } from './TaskFilters.jsx';
 import {
@@ -221,7 +220,7 @@ function TasksOverview({ projects, priorities, users, user, query, params, navig
                 <table className="projects-table">
                     <thead><tr>{['Task', 'Project', 'Assignee', 'Priority', 'Status'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                     <tbody>{visibleRows.map(task => <tr key={`${task.project.id}-${task.id}`}>
-                        <td><a href={`/projects/${task.project.id}/tasks/${task.id}?view=mytask`}>{task.title}</a></td>
+                        <td><a href={`/projects/${task.project.id}/tasks/${task.id}`}>{task.title}</a></td>
                         <td><a href={`/projects/${task.project.id}`}>{task.project.name}</a></td>
                         <td>{task.assignees?.map(person => person.name).join(', ') || task.assignee?.name || 'Unassigned'}</td>
                         <td><span className={`projects-priority-pill priority-${priorityKey(task.priority)}`}>{priorityLabel(task.priority)}</span></td>
@@ -442,7 +441,7 @@ export function ProjectsPage({ user = null, path }) {
     return <div className="projects-page">
         <div className="projects-heading">
             <h1>{taskId
-                ? (view === 'mytask' ? `My Tasks → ${taskTitle ?? 'Task'}` : (taskTitle ?? 'Task Detail'))
+                ? (taskTitle ?? 'Task Detail')
                 : projectId ? (project?.name ?? 'Project') : view === 'tasks' ? 'My Tasks' : view === 'teams' ? 'Teams' : 'Project'}</h1>
         </div>
 
@@ -460,7 +459,7 @@ export function ProjectsPage({ user = null, path }) {
             </form>
         </div>}
 
-        {view !== 'mytask' && view !== 'tasks' && <Toolbar
+        {view !== 'tasks' && <Toolbar
             search={search}
             onSearch={setSearch}
             onApplySearch={applySearch}
@@ -503,16 +502,7 @@ export function ProjectsPage({ user = null, path }) {
             navigate={navigate}
             onRefresh={() => window.dispatchEvent(new Event('projects:changed'))}
         />}
-        {projectId && project && taskId && view === 'mytask' && <MyTaskDetail
-            key={`mytask-${taskId}`}
-            taskId={taskId}
-            project={project}
-            projects={projects}
-            users={users}
-            priorities={priorities}
-            navigate={navigate}
-        />}
-        {projectId && project && taskId && view !== 'mytask' && <TaskDetail
+        {projectId && project && taskId && <TaskDetail
             key={taskId}
             taskId={taskId}
             project={project}

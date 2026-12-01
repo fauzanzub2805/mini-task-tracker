@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TaskDetail } from '../../resources/js/pages/projects/TaskDetail.jsx';
@@ -72,4 +72,71 @@ it('hides the delete control on submitted files when the user may not delete (St
     // Tunggu task termuat lewat kehadiran nama berkasnya.
     expect(await screen.findByText('hasil.png')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hapus hasil.png' })).toBeNull();
+});
+
+function makeFile(name, size, type = 'application/pdf') {
+    const file = new File(['x'], name, { type });
+    Object.defineProperty(file, 'size', { value: size });
+    return file;
+}
+
+// Menangkap unggahan Submit File dan memastikan tidak ada PATCH task yang ikut terkirim.
+function stubSubmit(can) {
+    const state = { posted: null, methods: [], created: [] };
+    vi.stubGlobal('fetch', vi.fn((url, options = {}) => {
+        const method = (options.method ?? 'GET').toUpperCase();
+        state.methods.push(`${method} ${url}`);
+        if (String(url) === '/tasks/11' && method === 'GET') {
+            // Seperti server: berkas yang sudah dikumpulkan ikut muncul saat task dimuat ulang.
+            const payload = taskPayload(can);
+            return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: { ...payload, attachments: [...payload.attachments, ...state.created] } }) });
+        }
+        if (String(url) === '/tasks/11/attachments' && method === 'POST') {
+            const form = options.body;
+            state.posted = { kind: form.get('kind'), files: form.getAll('files[]').map(file => file.name) };
+            const created = [{ id: 9, kind: 'submission', name: 'laporan.pdf', size: 4096, mime_type: 'application/pdf', url: '/tasks/11/attachments/9', uploaded_by: { id: 2, name: 'Dewi Anggraini' } }];
+            state.created = created;
+            return Promise.resolve({ ok: true, status: 201, json: async () => ({ data: created, attachments: created }) });
+        }
+        return Promise.reject(new Error(`Unexpected ${method} ${url}`));
+    }));
+    return state;
+}
+
+it('submits chosen files as a submission from the Task Info page without saving the task form', async () => {
+    const state = stubSubmit({ update: true, delete: false });
+    renderDetail();
+
+    const group = await screen.findByRole('group', { name: 'Submit File' });
+    const button = within(group).getByRole('button', { name: 'Submit File' });
+    expect(button).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Choose file to submit'), { target: { files: [makeFile('laporan.pdf', 4096)] } });
+    fireEvent.click(button);
+
+    await waitFor(() => expect(state.posted).not.toBeNull());
+    expect(state.posted).toEqual({ kind: 'submission', files: ['laporan.pdf'] });
+    expect(await screen.findByText('Berkas berhasil dikumpulkan.')).toBeInTheDocument();
+    // Berkas baru langsung tampil di Submitted Files, dan form task tidak ikut disimpan.
+    expect(screen.getByRole('link', { name: /laporan\.pdf/ })).toHaveAttribute('href', '/tasks/11/attachments/9');
+    expect(state.methods.some(entry => entry.startsWith('PATCH') || entry.startsWith('PUT'))).toBe(false);
+});
+
+it('rejects submission files larger than 10 MB', async () => {
+    const state = stubSubmit({ update: true, delete: false });
+    renderDetail();
+    const group = await screen.findByRole('group', { name: 'Submit File' });
+
+    fireEvent.change(screen.getByLabelText('Choose file to submit'), { target: { files: [makeFile('besar.zip', 11 * 1024 * 1024)] } });
+
+    expect(within(group).getByRole('alert')).toHaveTextContent('besar.zip melebihi batas 10 MB per file.');
+    expect(within(group).getByRole('button', { name: 'Submit File' })).toBeDisabled();
+    expect(state.posted).toBeNull();
+});
+
+it('hides the Submit File form when the user may not update the task', async () => {
+    stubSubmit({ update: false, delete: false });
+    renderDetail();
+    expect(await screen.findByText('hasil.png')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Submit File' })).toBeNull();
 });
