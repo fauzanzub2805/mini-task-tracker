@@ -74,7 +74,6 @@ export function MessagePage({ user, onUnreadChange }) {
     const [threadLoading, setThreadLoading] = useState(false);
     const [threadError, setThreadError] = useState(null);
     const [sending, setSending] = useState(false);
-    const [markingRead, setMarkingRead] = useState(false);
     const [deletingId, setDeletingId] = useState(null);
     const [composerError, setComposerError] = useState(null);
     const [fileErrors, setFileErrors] = useState({});
@@ -257,18 +256,21 @@ export function MessagePage({ user, onUnreadChange }) {
         };
     }, [selected, loadMessages]);
 
-    // Tandai dibaca hanya untuk pesan masuk yang benar-benar tampil, dan hanya
-    // sampai id terakhir yang terlihat. `readThrough` mencegah polling tanpa henti.
+    // Percakapan otomatis tertanda dibaca begitu dibuka. Memakai id pesan
+    // terbesar yang dimuat (termasuk pesan keluar) sehingga pesan masuk lama di
+    // luar jendela 100 terbaru ikut bersih. `readThrough` mencegah polling tanpa henti.
+    const selectedUnread = conversations.find(conversation => conversation.user.id === selected?.id)?.unread_count ?? 0;
     useEffect(() => {
         if (!selected || !userId) return undefined;
         // Pesan yang masih tampil berasal dari lawan bicara sebelumnya.
         if (threadOwnerId !== selected.id) return undefined;
         if (document.visibilityState === 'hidden') return undefined;
 
-        const incoming = messages.filter(message => message.sender_id !== userId && !message.read_at);
-        if (!incoming.length) return undefined;
+        const hasIncomingUnread = messages.some(message => message.sender_id !== userId && !message.read_at);
+        if (!hasIncomingUnread && selectedUnread <= 0) return undefined;
 
-        const throughId = incoming[incoming.length - 1].id;
+        const throughId = messages.reduce((max, item) => Math.max(max, item.id), 0);
+        if (!throughId) return undefined;
         const key = String(selected.id);
         if ((readThrough.current.get(key) ?? 0) >= throughId) return undefined;
 
@@ -283,7 +285,13 @@ export function MessagePage({ user, onUnreadChange }) {
                 const remaining = data?.data?.unread_count ?? 0;
                 const last = messages[messages.length - 1];
                 const awaiting = remaining === 0 && last && last.sender_id !== userId;
+                const markedAt = new Date().toISOString();
 
+                setMessages(previous => previous.map(item => (
+                    item.sender_id !== userId && item.id <= throughId && !item.read_at
+                        ? { ...item, read_at: markedAt }
+                        : item
+                )));
                 setConversations(previous => previous.map(conversation => conversation.user.id === selected.id
                     ? {
                         ...conversation,
@@ -300,7 +308,7 @@ export function MessagePage({ user, onUnreadChange }) {
             });
 
         return () => { active = false; };
-    }, [messages, selected, threadOwnerId, userId, visibleTick, onUnreadChange]);
+    }, [messages, selected, selectedUnread, threadOwnerId, userId, visibleTick, onUnreadChange]);
 
     // Gulir ke bawah hanya saat thread pertama kali tampil, saat pengguna
     // mengirim pesan sendiri, atau saat ia memang sedang berada di dasar thread.
@@ -450,54 +458,6 @@ export function MessagePage({ user, onUnreadChange }) {
         }
     }
 
-    // Tindakan eksplisit pengguna: tandai seluruh pesan masuk yang sudah dimuat
-    // sebagai dibaca. Memakai id pesan terbesar yang dimuat (termasuk pesan
-    // keluar) sehingga pesan masuk lama di luar jendela 100 terbaru ikut bersih.
-    async function markConversationRead() {
-        const partner = selectedRef.current;
-        if (!partner || markingRead) return;
-
-        const throughId = messages.reduce((max, item) => Math.max(max, item.id), 0);
-        if (!throughId) return;
-
-        setMarkingRead(true);
-        setComposerError(null);
-        mutationRevision.current += 1;
-        readSequence.current += 1;
-
-        try {
-            const data = await messagingApi.read(partner.id, throughId);
-            mutationRevision.current += 1;
-
-            if (selectedRef.current?.id === partner.id) {
-                const markedAt = new Date().toISOString();
-                setMessages(previous => previous.map(item => (
-                    item.sender_id !== userId && item.id <= throughId && !item.read_at
-                        ? { ...item, read_at: markedAt }
-                        : item
-                )));
-            }
-
-            onUnreadChange?.(data?.unread_count ?? 0);
-            const remaining = data?.data?.unread_count ?? 0;
-            const latest = messages[messages.length - 1] ?? null;
-            const status = remaining > 0
-                ? 'unread'
-                : (latest && latest.sender_id !== userId ? 'awaiting_reply' : null);
-
-            setConversations(previous => previous.map(conversation => conversation.user.id === partner.id
-                ? { ...conversation, unread_count: remaining, status }
-                : conversation));
-
-            loadConversations({ quiet: true });
-        } catch (error) {
-            if (error?.name === 'AbortError') return;
-            setComposerError(error);
-        } finally {
-            setMarkingRead(false);
-        }
-    }
-
     function onLogScroll() {
         const log = logRef.current;
         if (!log) return;
@@ -613,12 +573,6 @@ export function MessagePage({ user, onUnreadChange }) {
                             <h2>{selected.name}</h2>
                             <p>Reply to message</p>
                         </div>
-                        <button
-                            type="button"
-                            className="message-mark-read"
-                            onClick={markConversationRead}
-                            disabled={markingRead || !messages.length}
-                        >{markingRead ? 'Menandai…' : 'Tandai percakapan dibaca'}</button>
                     </header>
 
                     <div
