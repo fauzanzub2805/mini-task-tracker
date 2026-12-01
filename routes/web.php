@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChatbotController;
 use App\Http\Controllers\CommentAttachmentController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
@@ -47,6 +48,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/invitations', [InvitationController::class, 'index']);
     Route::post('/invitations', [InvitationController::class, 'store']);
     Route::delete('/invitations/{invitation}', [InvitationController::class, 'destroy']);
+
+    // AI Chatbot: aksi berjalan lewat policy yang sama dengan UI.
+    Route::post('/chatbot/messages', [ChatbotController::class, 'message'])
+        ->middleware('throttle:20,1')->name('chatbot.message');
 
     Route::get('/users', [UserController::class, 'index']);
     Route::get('/priorities', [PriorityController::class, 'index']);

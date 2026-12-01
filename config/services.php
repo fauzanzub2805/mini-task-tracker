@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // AI Chatbot: provider memakai daftar di config ai.php (paket laravel/ai).
+    // Ganti provider cukup lewat .env, mis. CHATBOT_PROVIDER=groq.
+    'chatbot' => [
+        'provider' => env('CHATBOT_PROVIDER', 'gemini'),
+        'model' => env('CHATBOT_MODEL'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
