@@ -7,13 +7,14 @@ import {
     messagingApi,
 } from '../../lib/messagingApi.js';
 import { formatDateTime, formatSize, formatTime, initials } from '../../lib/format.js';
+import { translate, useI18n } from '../../lib/i18n.js';
 
 const POLL_INTERVAL = 5000;
 const ALLOWED_EXTENSIONS = new Set(ALLOWED_ATTACHMENT_EXTENSIONS);
 
-function statusLabel(status) {
-    if (status === 'unread') return 'Pesan masuk belum dibaca';
-    if (status === 'awaiting_reply') return 'Pesan masuk sudah dibaca, belum dibalas';
+function statusLabel(status, t = translate) {
+    if (status === 'unread') return t('messages.statusUnread');
+    if (status === 'awaiting_reply') return t('messages.statusAwaitingReply');
     return '';
 }
 
@@ -55,6 +56,7 @@ function mergeMessage(previous, incoming) {
 }
 
 export function MessagePage({ user, onUnreadChange }) {
+    const { t } = useI18n();
     const userId = user?.id ?? null;
     const [conversations, setConversations] = useState([]);
     const [listLoading, setListLoading] = useState(true);
@@ -367,14 +369,14 @@ export function MessagePage({ user, onUnreadChange }) {
         if (!ALLOWED_EXTENSIONS.has(extension)) {
             event.target.value = '';
             setFile(null);
-            setFileErrors(previous => ({ ...previous, [partner.id]: `Jenis file .${extension || '?'} tidak diizinkan. Gunakan: ${ALLOWED_ATTACHMENT_EXTENSIONS.join(', ')}.` }));
+            setFileErrors(previous => ({ ...previous, [partner.id]: t('messages.fileTypeNotAllowed', { extension: extension || '?', types: ALLOWED_ATTACHMENT_EXTENSIONS.join(', ') }) }));
             return;
         }
 
         if (picked.size > MAX_ATTACHMENT_BYTES) {
             event.target.value = '';
             setFile(null);
-            setFileErrors(previous => ({ ...previous, [partner.id]: 'Ukuran lampiran maksimal 10 MB.' }));
+            setFileErrors(previous => ({ ...previous, [partner.id]: t('messages.fileTooLarge') }));
             return;
         }
 
@@ -397,7 +399,7 @@ export function MessagePage({ user, onUnreadChange }) {
         const attachmentSnapshot = files[partner.id] ?? null;
 
         if (!body && !attachmentSnapshot) {
-            setComposerError(new ApiError('Tulis pesan atau lampirkan file terlebih dahulu.', 422));
+            setComposerError(new ApiError(t('messages.emptyMessage'), 422));
             return;
         }
 
@@ -469,20 +471,20 @@ export function MessagePage({ user, onUnreadChange }) {
     const hasSearch = query.trim() !== '';
 
     return <section className="message-page" aria-labelledby="message-title">
-        <h1 id="message-title">Message</h1>
-        <p className="message-note">Pilih pengguna dari daftar untuk mulai berkirim pesan. Pencarian mencocokkan nama pengguna dan isi pesan. Setiap percakapan menampilkan maksimal 100 pesan terbaru.</p>
-        {listError?.authExpired && <p className="message-auth-error" role="alert">Sesi Anda berakhir. <a href="/login">Masuk kembali</a> untuk melanjutkan.</p>}
+        <h1 id="message-title">{t('messages.title')}</h1>
+        <p className="message-note">{t('messages.note')}</p>
+        {listError?.authExpired && <p className="message-auth-error" role="alert">{t('messages.sessionExpired')} <a href="/login">{t('messages.signInAgain')}</a> {t('messages.toContinue')}</p>}
 
         <div className={`message-card ${selected ? 'is-thread-open' : ''}`}>
-            <aside className="message-contacts" aria-label="Daftar percakapan">
-                <h2 className="message-contacts-title">{user?.name?.trim() || 'Pengguna'}</h2>
+            <aside className="message-contacts" aria-label={t('messages.conversationList')}>
+                <h2 className="message-contacts-title">{user?.name?.trim() || t('messages.defaultUserName')}</h2>
 
                 <form className="message-search" role="search" onSubmit={event => event.preventDefault()}>
-                    <label className="sr-only" htmlFor="message-search">Cari nama pengguna atau isi pesan</label>
+                    <label className="sr-only" htmlFor="message-search">{t('messages.searchLabel')}</label>
                     <input
                         id="message-search"
                         type="search"
-                        placeholder="Search..."
+                        placeholder={t('messages.searchPlaceholder')}
                         value={search}
                         onChange={event => {
                             const value = event.target.value;
@@ -496,8 +498,8 @@ export function MessagePage({ user, onUnreadChange }) {
                     </span>
                 </form>
 
-                {listLoading && !conversations.length && <p className="message-list-state">Memuat percakapan…</p>}
-                {!listLoading && !conversations.length && <p className="message-list-state">{hasSearch ? 'Tidak ada percakapan yang cocok.' : 'Belum ada percakapan. Pilih pengguna di bawah untuk memulai.'}</p>}
+                {listLoading && !conversations.length && <p className="message-list-state">{t('messages.loadingConversations')}</p>}
+                {!listLoading && !conversations.length && <p className="message-list-state">{hasSearch ? t('messages.noMatchingConversations') : t('messages.noConversations')}</p>}
 
                 <ul className="message-conversations">
                     {conversations.map(conversation => {
@@ -515,31 +517,31 @@ export function MessagePage({ user, onUnreadChange }) {
                                 <span className="message-conversation-text">
                                     <span className="message-conversation-name">
                                         <span className="message-conversation-label">{partner.name}</span>
-                                        {status && <span className={`message-status-dot ${status}`} role="img" aria-label={statusLabel(status)} />}
+                                        {status && <span className={`message-status-dot ${status}`} role="img" aria-label={statusLabel(status, t)} />}
                                     </span>
                                     <span className="message-conversation-preview">
-                                        <Highlight text={conversation.last_message || 'Lampiran'} query={query} />
+                                        <Highlight text={conversation.last_message || t('messages.attachmentPreview')} query={query} />
                                     </span>
                                 </span>
-                                {conversation.unread_count > 0 && <span className="message-unread-badge" aria-label={`${conversation.unread_count} pesan belum dibaca`}>{conversation.unread_count}</span>}
+                                {conversation.unread_count > 0 && <span className="message-unread-badge" aria-label={t('messages.unreadBadge', { count: conversation.unread_count })}>{conversation.unread_count}</span>}
                             </button>
                         </li>;
                     })}
                 </ul>
 
                 <section className="message-suggestions" aria-labelledby="message-people-title">
-                    <h3 id="message-people-title">{hasSearch ? 'Pengguna lain' : 'Mulai percakapan'}</h3>
+                    <h3 id="message-people-title">{hasSearch ? t('messages.otherUsers') : t('messages.startConversation')}</h3>
 
-                    {peopleLoading && <p className="message-list-state">Memuat pengguna…</p>}
+                    {peopleLoading && <p className="message-list-state">{t('messages.loadingUsers')}</p>}
 
                     {!peopleLoading && peopleError && <p className="message-list-state is-error" role="alert">
                         {peopleError.authExpired
-                            ? <>Sesi Anda berakhir. <a href="/login">Masuk kembali</a> untuk melanjutkan.</>
-                            : <>Gagal memuat daftar pengguna. <button type="button" className="message-retry" onClick={() => setPeopleAttempt(attempt => attempt + 1)}>Coba lagi</button></>}
+                            ? <>{t('messages.sessionExpired')} <a href="/login">{t('messages.signInAgain')}</a> {t('messages.toContinue')}</>
+                            : <>{t('messages.usersLoadFailed')} <button type="button" className="message-retry" onClick={() => setPeopleAttempt(attempt => attempt + 1)}>{t('messages.retry')}</button></>}
                     </p>}
 
                     {!peopleLoading && !peopleError && !suggestions.length && <p className="message-list-state">
-                        {hasSearch ? 'Pengguna tidak ditemukan.' : 'Semua pengguna sudah ada di daftar percakapan.'}
+                        {hasSearch ? t('messages.noUsersFound') : t('messages.allUsersListed')}
                     </p>}
 
                     {!peopleLoading && !peopleError && suggestions.length > 0 && <ul>{suggestions.map(person => {
@@ -552,26 +554,26 @@ export function MessagePage({ user, onUnreadChange }) {
                                 onClick={() => selectPartner(person)}
                             >
                                 <span className="message-avatar" aria-hidden="true">{initials(person.name)}</span>
-                                <span><strong className="message-conversation-label"><Highlight text={person.name} query={query} /></strong><small>Mulai percakapan</small></span>
+                                <span><strong className="message-conversation-label"><Highlight text={person.name} query={query} /></strong><small>{t('messages.startConversation')}</small></span>
                             </button>
                         </li>;
                     })}</ul>}
                 </section>
             </aside>
 
-            <section className="message-thread-pane" aria-label={selected ? `Percakapan dengan ${selected.name}` : 'Percakapan'}>
+            <section className="message-thread-pane" aria-label={selected ? t('messages.threadWith', { name: selected.name }) : t('messages.thread')}>
                 {!selected && <div className="message-thread-empty">
-                    <h2>Pilih percakapan</h2>
-                    <p>Pilih pengguna dari daftar di samping, atau cari nama pengguna, untuk mulai berkirim pesan.</p>
+                    <h2>{t('messages.selectConversation')}</h2>
+                    <p>{t('messages.selectConversationHint')}</p>
                 </div>}
 
                 {selected && <>
                     <header className="message-thread-header">
-                        <button type="button" className="message-back" onClick={() => setSelected(null)} aria-label="Kembali ke daftar pesan">‹</button>
+                        <button type="button" className="message-back" onClick={() => setSelected(null)} aria-label={t('messages.backToList')}>‹</button>
                         <span className="message-avatar" aria-hidden="true">{initials(selected.name)}</span>
                         <div>
                             <h2>{selected.name}</h2>
-                            <p>Reply to message</p>
+                            <p>{t('messages.replyTo')}</p>
                         </div>
                     </header>
 
@@ -579,20 +581,20 @@ export function MessagePage({ user, onUnreadChange }) {
                         className="message-log"
                         role="log"
                         aria-live="polite"
-                        aria-label={`Pesan dengan ${selected.name}`}
+                        aria-label={t('messages.logWith', { name: selected.name })}
                         ref={logRef}
                         onScroll={onLogScroll}
                     >
-                        {threadLoading && !messages.length && <p className="message-list-state">Memuat pesan…</p>}
-                        {!threadLoading && !messages.length && !threadError && <p className="message-list-state">Belum ada pesan. Kirim pesan pertama Anda.</p>}
+                        {threadLoading && !messages.length && <p className="message-list-state">{t('messages.loadingMessages')}</p>}
+                        {!threadLoading && !messages.length && !threadError && <p className="message-list-state">{t('messages.noMessages')}</p>}
                         {threadError && <p className="message-thread-error" role="alert">
-                            {threadError.authExpired ? <><a href="/login">Masuk kembali</a> untuk melanjutkan.</> : threadError.message}
+                            {threadError.authExpired ? <><a href="/login">{t('messages.signInAgain')}</a> {t('messages.toContinue')}</> : threadError.message}
                         </p>}
 
                         {messages.map(message => {
                             const own = message.sender_id === userId;
                             return <article key={message.id} className={`message-bubble ${own ? 'is-own' : 'is-incoming'}`}>
-                                <span className="message-sender">{own ? (user?.name ?? 'Anda') : selected.name}</span>
+                                <span className="message-sender">{own ? (user?.name ?? t('messages.you')) : selected.name}</span>
                                 {message.body && <p className="message-body"><Highlight text={message.body} query={query} /></p>}
                                 {message.attachment && <a
                                     className="message-attachment"
@@ -604,7 +606,7 @@ export function MessagePage({ user, onUnreadChange }) {
                                     <span aria-hidden="true">📎</span>
                                     <span className="message-attachment-text">
                                         {message.attachment.name}
-                                        <small>{formatSize(message.attachment.size)} · Unduh lampiran</small>
+                                        <small>{formatSize(message.attachment.size)} · {t('messages.downloadAttachment')}</small>
                                     </span>
                                 </a>}
                                 <footer className="message-meta">
@@ -612,10 +614,10 @@ export function MessagePage({ user, onUnreadChange }) {
                                     {own && <button
                                         type="button"
                                         className="message-delete"
-                                        aria-label={`Hapus pesan: ${message.body || message.attachment?.name || message.id}`}
+                                        aria-label={t('messages.deleteMessage', { label: message.body || message.attachment?.name || message.id })}
                                         disabled={deletingId === message.id}
                                         onClick={() => removeMessage(message)}
-                                    >{deletingId === message.id ? 'Menghapus…' : 'Hapus'}</button>}
+                                    >{deletingId === message.id ? t('messages.deleting') : t('messages.delete')}</button>}
                                 </footer>
                             </article>;
                         })}
@@ -624,40 +626,40 @@ export function MessagePage({ user, onUnreadChange }) {
 
                     <form className="message-composer" onSubmit={send}>
                         {composerError && <p className="message-composer-error" role="alert">
-                            {composerError.authExpired ? <><a href="/login">Masuk kembali</a> untuk melanjutkan.</> : composerError.message}
+                            {composerError.authExpired ? <><a href="/login">{t('messages.signInAgain')}</a> {t('messages.toContinue')}</> : composerError.message}
                         </p>}
                         {pendingFileError && <p className="message-composer-error" role="alert">{pendingFileError}</p>}
 
                         {file && <div className="message-pending-file">
                             <span>📎 {file.name} <small>{formatSize(file.size)}</small></span>
-                            <button type="button" aria-label="Batalkan lampiran" onClick={clearFile}>×</button>
+                            <button type="button" aria-label={t('messages.cancelAttachment')} onClick={clearFile}>×</button>
                         </div>}
 
                         <div className="message-composer-row">
-                            <label className="sr-only" htmlFor="message-body">Tulis pesan</label>
+                            <label className="sr-only" htmlFor="message-body">{t('messages.writeMessage')}</label>
                             <textarea
                                 id="message-body"
                                 rows={2}
                                 maxLength={4000}
-                                placeholder="Type something here..."
+                                placeholder={t('messages.composerPlaceholder')}
                                 value={draft}
                                 onChange={event => setDraft(event.target.value)}
                             />
-                            <label className="message-attach" title={`Lampirkan file (${ALLOWED_ATTACHMENT_EXTENSIONS.join(', ')}, maks. 10 MB)`}>
-                                <span className="sr-only">Lampirkan file</span>
+                            <label className="message-attach" title={t('messages.attachTitle', { types: ALLOWED_ATTACHMENT_EXTENSIONS.join(', ') })}>
+                                <span className="sr-only">{t('messages.attachFile')}</span>
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.9-7.8" /></svg>
                                 <input ref={fileInput} type="file" accept={ATTACHMENT_ACCEPT} onChange={chooseFile} />
                             </label>
                             <button
                                 className="message-send"
                                 type="submit"
-                                aria-label="Kirim pesan"
+                                aria-label={t('messages.send')}
                                 disabled={sending || (!draft.trim() && !file)}
                             >
                                 <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z" /></svg>
                             </button>
                         </div>
-                        <p className="message-limit">Maks. 4.000 karakter · lampiran ≤ 10 MB ({ALLOWED_ATTACHMENT_EXTENSIONS.join(', ')})</p>
+                        <p className="message-limit">{t('messages.limit', { types: ALLOWED_ATTACHMENT_EXTENSIONS.join(', ') })}</p>
                     </form>
                 </>}
             </section>

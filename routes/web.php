@@ -13,6 +13,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PriorityController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectMemberController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TaskAttachmentController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\UserController;
@@ -39,6 +40,9 @@ Route::middleware('auth')->group(function () {
     Route::view('/kanban', 'dashboard')->name('kanban');
     Route::view('/profile', 'dashboard')->name('profile');
     Route::view('/profile/messages', 'dashboard')->name('profile.messages');
+    Route::view('/settings', 'dashboard')->name('settings');
+    Route::get('/settings/preferences', [SettingsController::class, 'show'])->name('settings.show');
+    Route::patch('/settings/preferences', [SettingsController::class, 'update'])->name('settings.update');
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::get('/notifications', [NotificationController::class, 'index']);

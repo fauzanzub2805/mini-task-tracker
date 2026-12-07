@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../lib/i18n.js';
 import { LogoutDialog } from './LogoutControl.jsx';
 
 /**
  * Avatar di header: tombol yang membuka menu akun berisi jalan pintas ke
- * Profile dan Logout. Logout memakai dialog konfirmasi yang sama dengan
+ * Profile, Settings, dan Logout. Logout memakai dialog konfirmasi yang sama dengan
  * tombol Logout di sidebar.
  */
 export function AccountMenu({ user = null, initial = '?' }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
     const [logoutOpen, setLogoutOpen] = useState(false);
     const wrap = useRef(null);
@@ -38,23 +40,29 @@ export function AccountMenu({ user = null, initial = '?' }) {
             className="dashboard-avatar dashboard-avatar-button"
             aria-haspopup="menu"
             aria-expanded={open}
-            aria-label="Buka menu akun"
+            aria-label={t('board.account.open')}
             onClick={() => setOpen(!open)}
         >{initial}</button>
 
-        {open && <div className="dashboard-account-dropdown" role="menu" aria-label="Menu akun">
+        {open && <div className="dashboard-account-dropdown" role="menu" aria-label={t('board.account.menu')}>
             <a
                 className="dashboard-account-menu-item"
                 role="menuitem"
                 href="/profile"
                 onClick={() => setOpen(false)}
-            >Profile</a>
+            >{t('board.account.profile')}</a>
+            <a
+                className="dashboard-account-menu-item"
+                role="menuitem"
+                href="/settings"
+                onClick={() => setOpen(false)}
+            >{t('board.account.settings')}</a>
             <button
                 type="button"
                 role="menuitem"
                 className="dashboard-account-menu-item dashboard-account-menu-logout"
                 disabled={!user}
-                title={user ? 'Logout dari akun ini' : 'Logout tidak tersedia dalam preview'}
+                title={t(user ? 'board.logout.titleEnabled' : 'board.logout.titleDisabled')}
                 onClick={() => { setOpen(false); setLogoutOpen(true); }}
             >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -62,7 +70,7 @@ export function AccountMenu({ user = null, initial = '?' }) {
                     <path d="M10 8l-4 4 4 4" />
                     <path d="M6 12h9" />
                 </svg>
-                Logout
+                {t('board.logout.trigger')}
             </button>
         </div>}
 

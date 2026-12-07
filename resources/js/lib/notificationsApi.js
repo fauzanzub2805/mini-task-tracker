@@ -1,3 +1,4 @@
+import { translate } from './i18n.js';
 import { ApiError, csrfToken } from './messagingApi.js';
 
 async function request(path, { body, signal } = {}) {
@@ -10,7 +11,7 @@ async function request(path, { body, signal } = {}) {
     if (response.status === 204) return null;
     const data = await response.json().catch(() => null);
     if (!response.ok) throw new ApiError(response.status === 401 || response.status === 419
-        ? 'Sesi Anda berakhir. Silakan masuk kembali.' : 'Notifikasi gagal diperbarui. Coba lagi.', response.status, data);
+        ? translate('messages.error.sessionExpired') : translate('messages.error.notificationsFailed'), response.status, data);
     return data;
 }
 

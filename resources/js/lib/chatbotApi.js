@@ -1,5 +1,6 @@
 // Klien API AI Chatbot. Riwayat percakapan disimpan di browser dan dikirim
 // ulang tiap pesan (server tidak menyimpan percakapan).
+import { translate } from './i18n.js';
 import { ApiError, csrfToken } from './messagingApi.js';
 
 export const MAX_HISTORY = 20;
@@ -27,10 +28,11 @@ export async function sendChatMessage(message, history = [], { signal } = {}) {
 
     if (!response.ok) {
         const text = response.status === 401 || response.status === 419
-            ? 'Sesi Anda berakhir. Silakan masuk kembali.'
+            ? translate('board.chatbot.sessionExpired')
             : response.status === 429
-                ? 'Terlalu banyak pesan. Tunggu sebentar lalu coba lagi.'
-                : data?.message || 'AI Chatbot sedang bermasalah. Coba lagi.';
+                ? translate('board.chatbot.tooMany')
+                // Pesan dari server (mis. belum dikonfigurasi) ditampilkan apa adanya.
+                : data?.message || translate('board.chatbot.unavailable');
         throw new ApiError(text, response.status, data);
     }
 

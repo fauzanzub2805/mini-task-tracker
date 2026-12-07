@@ -27,7 +27,7 @@ class LoginPageTest extends TestCase
             ->assertHeader('Content-Type', 'text/html; charset=UTF-8')
             ->assertViewIs('auth.login')
             ->assertViewHas('currentUser', null)
-            ->assertSee('<html lang="id"', false)
+            ->assertSee('<html lang="en"', false)
             ->assertSee('name="csrf-token"', false)
             ->assertSee('id="login-app"', false)
             ->assertSee('data-login-app=', false)

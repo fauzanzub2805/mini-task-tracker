@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SettingsTab } from '../../resources/js/pages/projects/ProjectDetail.jsx';
 import { projectsApi } from '../../resources/js/pages/projects/projectsApi.js';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
 const project = { id: 1, name: 'Project', permissions: { manageMembers: true } };
 const members = [
@@ -17,7 +18,7 @@ beforeEach(() => {
     URL.revokeObjectURL = vi.fn();
 });
 afterEach(() => {
-    cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals();
+    cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); setLocale('en');
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
 });
@@ -48,13 +49,13 @@ it('validates drag/drop type, size and file count and previews a valid dropped J
     expect(zone).not.toHaveClass('is-dragging');
     const webp = new File(['x'], 'bad.webp', { type: 'image/webp' });
     fireEvent.drop(zone, { dataTransfer: { files: [webp] } });
-    expect(screen.getByRole('alert')).toHaveTextContent('JPEG, JPG, atau PNG');
+    expect(screen.getByRole('alert')).toHaveTextContent('JPEG, JPG, or PNG');
     const large = new File(['x'], 'large.png', { type: 'image/png' });
     Object.defineProperty(large, 'size', { value: 5 * 1024 * 1024 + 1 });
     fireEvent.drop(zone, { dataTransfer: { files: [large] } });
-    expect(screen.getByRole('alert')).toHaveTextContent('maksimal 5 MB');
+    expect(screen.getByRole('alert')).toHaveTextContent('up to 5 MB');
     fireEvent.drop(zone, { dataTransfer: { files: [webp, large] } });
-    expect(screen.getByRole('alert')).toHaveTextContent('satu gambar');
+    expect(screen.getByRole('alert')).toHaveTextContent('only one image');
     expect(URL.createObjectURL).not.toHaveBeenCalled();
     const jpeg = new File(['x'], 'valid.jpg', { type: 'image/jpeg' });
     fireEvent.drop(zone, { dataTransfer: { files: [jpeg] } });
@@ -74,7 +75,7 @@ it('ignores drops during an in-flight save', async () => {
     fireEvent.drop(zone, { dataTransfer: { files: [new File(['x'], 'busy.png', { type: 'image/png' })] } });
     expect(URL.createObjectURL).not.toHaveBeenCalled();
     resolve({ data: project });
-    await screen.findByText('Perubahan project disimpan.');
+    await screen.findByText('Project changes saved.');
 });
 
 it('confirms membership-only removal, supports cancellation, disables controls and refreshes', async () => {
@@ -123,4 +124,16 @@ it('uses the membership DELETE endpoint rather than deleting a user account', as
     vi.stubGlobal('fetch', fetch);
     await projectsApi.removeMember(1, 2);
     expect(fetch).toHaveBeenCalledWith('/projects/1/members/2', expect.objectContaining({ method: 'DELETE', credentials: 'same-origin' }));
+});
+
+it('renders project settings and member labels in Indonesian', async () => {
+    setLocale('id');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<SettingsTab project={project} members={members} canManage />);
+    expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).toBeInTheDocument();
+    expect(screen.getByText('Letakkan gambar Anda di sini')).toBeInTheDocument();
+    expect(screen.getByText('Anggota Project')).toBeInTheDocument();
+    expect(screen.getByText(/manajer/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Keluarkan Staff dari project' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('bukan akun penggunanya'));
 });

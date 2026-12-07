@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ request()->user()?->locale ?? 'en' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,12 +9,13 @@
         $page = match (true) {
             request()->routeIs('profile.messages') => 'messages',
             request()->routeIs('profile') => 'profile',
+            request()->routeIs('settings') => 'settings',
             request()->routeIs('kanban') => 'kanban',
             request()->routeIs('calendar') => 'calendar',
             request()->is('projects', 'projects/*') => 'projects',
             default => 'dashboard',
         };
-        $isAppPage = request()->routeIs('dashboard', 'profile', 'profile.messages', 'kanban', 'calendar') || $page === 'projects';
+        $isAppPage = request()->routeIs('dashboard', 'profile', 'profile.messages', 'kanban', 'calendar', 'settings') || $page === 'projects';
         $account = $isAppPage ? request()->user() : null;
         $dashboardOptions = [
             'page' => $page,
@@ -22,11 +23,13 @@
                 'id' => $account->id,
                 'name' => $account->name,
                 'roles' => $account->getRoleNames()->values()->all(),
+                'settings' => \App\Http\Controllers\SettingsController::payload($account),
             ] : null,
         ];
         $title = match ($page) {
             'messages' => 'Message',
             'profile' => 'Profile',
+            'settings' => 'Settings',
             'projects' => 'Projects',
             'kanban' => 'Kanban Board',
             'calendar' => 'Calendar',

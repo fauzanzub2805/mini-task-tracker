@@ -42,7 +42,7 @@ it('previews, replaces and saves the image with fields, retaining drafts during 
     expect(screen.getByLabelText('Project Name')).toHaveValue('Draft');
     expect(screen.getByAltText('Project image preview')).toHaveAttribute('src', 'blob:replacement.png');
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-    await screen.findByText('Perubahan project disimpan.');
+    await screen.findByText('Project changes saved.');
     expect(save).toHaveBeenCalledWith(1, { name: 'Draft', description: 'Description', image: replacement });
     expect(refresh).toHaveBeenCalledOnce();
     expect(screen.getByAltText('Project image preview')).toHaveAttribute('src', '/projects/1/image?v=new');
@@ -64,7 +64,7 @@ it('can cancel image changes and persist removal without submitting a file', asy
     expect(screen.getByAltText('Project image preview')).toHaveAttribute('src', project.image_url);
     fireEvent.click(screen.getByRole('button', { name: 'Remove Image' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-    await screen.findByText('Perubahan project disimpan.');
+    await screen.findByText('Project changes saved.');
     expect(save).toHaveBeenCalledWith(1, { name: 'Project', description: 'Description', remove_image: true });
     expect(screen.queryByAltText('Project image preview')).toBeNull();
 });
@@ -73,7 +73,7 @@ it('rejects unsupported and oversized files while accepting exactly 5 MB', async
     render(<SettingsTab project={project} canManage />);
     await screen.findByRole('option', { name: 'New member' });
     choose('bad.svg', 'image/svg+xml');
-    expect(screen.getByRole('alert')).toHaveTextContent('maksimal 5 MB');
+    expect(screen.getByRole('alert')).toHaveTextContent('up to 5 MB');
     expect(URL.createObjectURL).not.toHaveBeenCalled();
     choose('large.jpg', 'image/jpeg', 5 * 1024 * 1024 + 1);
     expect(URL.createObjectURL).not.toHaveBeenCalled();

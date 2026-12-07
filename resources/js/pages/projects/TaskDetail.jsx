@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarPicker } from './CalendarPicker.jsx';
 import { TaskAttachmentItem } from './TaskAttachmentItem.jsx';
 import { initials } from '../../lib/format.js';
+import { useI18n } from '../../lib/i18n.js';
 import { ActivityTab, ProjectTabs, SettingsTab } from './ProjectDetail.jsx';
 import {
     formatCommentStamp,
@@ -20,10 +21,11 @@ import {
 const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function CommentAvatar({ author }) {
+    const { t } = useI18n();
     const [failedUrl, setFailedUrl] = useState(null);
-    const name = author?.name || 'Pengguna';
+    const name = author?.name || t('tasks.userFallback');
     const url = author?.avatar_url || author?.profile_photo_url;
-    return <span className="projects-comment-avatar" role="img" aria-label={`Foto profil ${name}`}>
+    return <span className="projects-comment-avatar" role="img" aria-label={t('tasks.comments.avatarLabel', { name })}>
         {url && failedUrl !== url
             ? <img src={url} alt="" loading="lazy" onError={() => setFailedUrl(url)} />
             : <span aria-hidden="true">{initials(name)}</span>}
@@ -44,13 +46,15 @@ function CommentBody({ body, names }) {
 }
 
 function CommentAttachments({ attachments }) {
+    const { t } = useI18n();
     if (!attachments?.length) return null;
-    return <ul className="projects-comment-attachments" aria-label="Lampiran komentar">
+    return <ul className="projects-comment-attachments" aria-label={t('tasks.comments.attachments')}>
         {attachments.map(attachment => <CommentAttachmentItem key={attachment.id} attachment={attachment} />)}
     </ul>;
 }
 
 function CommentAttachmentItem({ attachment }) {
+    const { t } = useI18n();
     const [previewFailed, setPreviewFailed] = useState(false);
     const preview = attachment.preview_url;
 
@@ -60,7 +64,7 @@ function CommentAttachmentItem({ attachment }) {
             href={attachment.url}
             target="_blank"
             rel="noreferrer"
-            aria-label={`Pratinjau ${attachment.name}`}
+            aria-label={t('tasks.comments.previewAttachment', { name: attachment.name })}
         >
             <img src={preview} alt="" loading="lazy" onError={() => setPreviewFailed(true)} />
         </a>}
@@ -109,14 +113,15 @@ function FileKindIcon({ mime }) {
 // Satu baris pada daftar Submitted Files: ikon, nama berkas, nama pengirim,
 // lalu ikon hapus yang hanya tampil bagi yang berwenang (Admin / Project Manager).
 function SubmittedFileItem({ attachment, canDelete, onRemove }) {
-    const sender = attachment.uploaded_by?.name || 'Nama Pengirim';
+    const { t } = useI18n();
+    const sender = attachment.uploaded_by?.name || t('tasks.submitted.senderFallback');
     return <li className="projects-submitted-item">
         <span className="projects-submitted-icon" aria-hidden="true"><FileKindIcon mime={attachment.mime_type} /></span>
         <a className="projects-submitted-name" href={attachment.url} target="_blank" rel="noopener noreferrer" title={attachment.name}>
             {attachment.name} <small>{formatFileSize(attachment.size)}</small>
         </a>
         <span className="projects-submitted-sender" title={sender}>{sender}</span>
-        {canDelete && <button type="button" className="projects-submitted-delete" aria-label={`Hapus ${attachment.name}`} onClick={() => onRemove(attachment)}>
+        {canDelete && <button type="button" className="projects-submitted-delete" aria-label={t('tasks.deleteFile', { name: attachment.name })} onClick={() => onRemove(attachment)}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M9 4h6l1 2h3v2H5V6h3Z" />
                 <path d="M7 8v11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V8" />
@@ -127,6 +132,7 @@ function SubmittedFileItem({ attachment, canDelete, onRemove }) {
 }
 
 function PrioritySelect({ value, options, onChange }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
     const current = options.find(option => String(option.id) === String(value));
 
@@ -134,7 +140,7 @@ function PrioritySelect({ value, options, onChange }) {
         <button type="button" className={`projects-pill priority-${priorityKey(current)}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
             {priorityLabel(current)} <DropdownChevron />
         </button>
-        {open && <ul className="projects-menu" role="listbox" aria-label="Priority">
+        {open && <ul className="projects-menu" role="listbox" aria-label={t('tasks.detail.priority')}>
             {options.map(option => <li key={option.name}>
                 <button
                     type="button"
@@ -142,7 +148,7 @@ function PrioritySelect({ value, options, onChange }) {
                     aria-selected={String(option.id) === String(value)}
                     className={`priority-${option.name}`}
                     disabled={option.id === null}
-                    title={option.id === null ? 'Prioritas belum tersedia di backend' : undefined}
+                    title={option.id === null ? t('tasks.priority.unavailable') : undefined}
                     onClick={() => { onChange(option.id); setOpen(false); }}
                 >{priorityLabel(option)}{String(option.id) === String(value) && <span aria-hidden="true">✓</span>}</button>
             </li>)}
@@ -151,16 +157,17 @@ function PrioritySelect({ value, options, onChange }) {
 }
 
 function StatusSelect({ value, onChange }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
 
     return <div className="projects-select">
         <button type="button" className={`projects-status-badge status-${statusClass(value)}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
             {statusLabel(value)} <DropdownChevron />
         </button>
-        {open && <ul className="projects-menu" role="listbox" aria-label="Status">
+        {open && <ul className="projects-menu" role="listbox" aria-label={t('tasks.detail.status')}>
             {STATUS_OPTIONS.map(option => <li key={option.value}>
                 <button type="button" role="option" aria-selected={option.value === value} onClick={() => { onChange(option.value); setOpen(false); }}>
-                    <span className={`projects-status-badge status-${statusClass(option.value)}`}>{option.label}</span>
+                    <span className={`projects-status-badge status-${statusClass(option.value)}`}>{statusLabel(option.value)}</span>
                     {option.value === value && <span aria-hidden="true">✓</span>}
                 </button>
             </li>)}
@@ -169,10 +176,11 @@ function StatusSelect({ value, onChange }) {
 }
 
 function AssigneePicker({ ids, members, canManage, onChange }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
     const assigned = members.filter(member => ids.includes(member.user_id));
     const candidates = members.filter(member => !ids.includes(member.user_id));
-    const label = assigned.length ? assigned.map(member => member.user?.name).filter(Boolean).join(', ') : 'Unassigned';
+    const label = assigned.length ? assigned.map(member => member.user?.name).filter(Boolean).join(', ') : t('tasks.assignee.unassigned');
     const short = label.length > 22 ? `${label.slice(0, 20)}...` : label;
 
     const toggle = userId => {
@@ -184,7 +192,7 @@ function AssigneePicker({ ids, members, canManage, onChange }) {
         <button type="button" className="projects-pill projects-assignee-pill" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
             {short} <DropdownChevron />
         </button>
-        {open && <div className="projects-assignee-menu" role="dialog" aria-label="Choose Assignee">
+        {open && <div className="projects-assignee-menu" role="dialog" aria-label={t('tasks.assignee.dialog')}>
             <ul>
                 {assigned.map(member => <li key={member.user_id}>
                     <button type="button" className="projects-assignee-option" disabled={!canManage} onClick={() => toggle(member.user_id)}>
@@ -193,29 +201,30 @@ function AssigneePicker({ ids, members, canManage, onChange }) {
                         {canManage && <span className="projects-check" aria-hidden="true">✓</span>}
                     </button>
                 </li>)}
-                {assigned.length === 0 && <li className="projects-empty">Belum ada assignee.</li>}
+                {assigned.length === 0 && <li className="projects-empty">{t('tasks.assignee.none')}</li>}
             </ul>
             <hr />
             {canManage
                 ? <>
-                    <p className="projects-assignee-note">Add more staff for the task in this project:</p>
+                    <p className="projects-assignee-note">{t('tasks.assignee.addNote')}</p>
                     <ul>
                         {candidates.map(member => <li key={member.user_id}>
-                            <button type="button" className="projects-assignee-option" aria-label={`Tambahkan ${member.user?.name}`} onClick={() => toggle(member.user_id)}>
+                            <button type="button" className="projects-assignee-option" aria-label={t('tasks.assignee.add', { name: member.user?.name })} onClick={() => toggle(member.user_id)}>
                                 <span className="projects-avatar" aria-hidden="true">{member.user?.name?.slice(0, 1)}</span>
                                 {member.user?.name}
                                 <span className="projects-add" aria-hidden="true">+</span>
                             </button>
                         </li>)}
-                        {candidates.length === 0 && <li className="projects-empty">Semua anggota project sudah menjadi assignee.</li>}
+                        {candidates.length === 0 && <li className="projects-empty">{t('tasks.assignee.allAssigned')}</li>}
                     </ul>
                 </>
-                : <p className="projects-assignee-note">Hanya Project Manager yang dapat mengubah assignee task ini.</p>}
+                : <p className="projects-assignee-note">{t('tasks.assignee.managerOnly')}</p>}
         </div>}
     </div>;
 }
 
 function CommentsPanel({ taskId, members, dirtyRef, onChanged }) {
+    const { t } = useI18n();
     const [comments, setComments] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -327,7 +336,7 @@ function CommentsPanel({ taskId, members, dirtyRef, onChanged }) {
         if (!files.length) return;
         const tooBig = files.filter(file => file.size > MAX_FILE_BYTES);
         const accepted = files.filter(file => file.size <= MAX_FILE_BYTES);
-        setError(tooBig.length ? `${tooBig.map(file => file.name).join(', ')} melebihi batas 10 MB per file.` : '');
+        setError(tooBig.length ? t('tasks.fileTooLarge', { names: tooBig.map(file => file.name).join(', '), count: tooBig.length }) : '');
         if (!accepted.length) return;
         const additions = accepted.map(file => ({
             key: `pending-${(pendingKey.current += 1)}`,
@@ -352,7 +361,7 @@ function CommentsPanel({ taskId, members, dirtyRef, onChanged }) {
         const files = pending.map(item => item.file);
         // Komentar boleh hanya berisi lampiran; teks saja juga tetap sah.
         if (!body && files.length === 0) {
-            setError('Tulis komentar atau lampirkan minimal satu file.');
+            setError(t('tasks.comments.emptyError'));
             return;
         }
         setSending(true); setError('');
@@ -374,14 +383,14 @@ function CommentsPanel({ taskId, members, dirtyRef, onChanged }) {
     }
 
     return <div className="projects-comments">
-        {loading && <p className="projects-empty" role="status">Memuat komentar…</p>}
-        {!loading && comments.length === 0 && <p className="projects-empty">Belum ada komentar.</p>}
+        {loading && <p className="projects-empty" role="status">{t('tasks.comments.loading')}</p>}
+        {!loading && comments.length === 0 && <p className="projects-empty">{t('tasks.comments.empty')}</p>}
         <ul className="projects-comment-list">
             {comments.map(comment => <li key={comment.id} className="projects-comment">
                 <CommentAvatar author={comment.author} />
                 <div className="projects-comment-content">
                 <div className="projects-comment-bubble">
-                    <div className="projects-comment-author">{comment.author?.name ?? 'Pengguna'}</div>
+                    <div className="projects-comment-author">{comment.author?.name ?? t('tasks.userFallback')}</div>
                     {comment.body ? <CommentBody body={comment.body} names={members.map(member => member.user?.name).filter(Boolean)} /> : null}
                     <CommentAttachments attachments={comment.attachments} />
                 </div>
@@ -393,19 +402,19 @@ function CommentsPanel({ taskId, members, dirtyRef, onChanged }) {
         </ul>
 
         <form className="projects-composer" onSubmit={send}>
-            {pending.length > 0 && <ul className="projects-composer-pending" aria-label="Lampiran yang akan dikirim">
+            {pending.length > 0 && <ul className="projects-composer-pending" aria-label={t('tasks.comments.pending')}>
                 {pending.map(item => <li key={item.key}>
                     {item.preview && <img className="projects-composer-thumb" src={item.preview} alt="" />}
                     <span className="projects-composer-file">{item.file.name} <small>{formatFileSize(item.file.size)}</small></span>
-                    <button type="button" aria-label={`Hapus ${item.file.name}`} disabled={sending} onClick={() => removePending(item.key)}>×</button>
+                    <button type="button" aria-label={t('tasks.removeFile', { name: item.file.name })} disabled={sending} onClick={() => removePending(item.key)}>×</button>
                 </li>)}
             </ul>}
             <div className="projects-composer-row">
                 <div className="projects-composer-input">
                 <textarea
                     ref={inputRef}
-                    aria-label="Tulis komentar"
-                    placeholder="Type here to make a comments..."
+                    aria-label={t('tasks.comments.inputLabel')}
+                    placeholder={t('tasks.comments.placeholder')}
                     disabled={sending}
                     rows={1}
                     value={draft}
@@ -415,20 +424,20 @@ function CommentsPanel({ taskId, members, dirtyRef, onChanged }) {
                     ref={triggerRef}
                     type="button"
                     className="projects-composer-add"
-                    aria-label="Tambah lampiran"
+                    aria-label={t('tasks.comments.addAttachment')}
                     aria-haspopup="menu"
                     aria-expanded={menuOpen}
                     disabled={sending}
                     onClick={() => setMenuOpen(open => !open)}
                 >+</button>
-            {menuOpen && <div ref={menuRef} className="projects-comment-menu" role="menu" aria-label="Lampiran komentar">
+            {menuOpen && <div ref={menuRef} className="projects-comment-menu" role="menu" aria-label={t('tasks.comments.attachments')}>
                 <button type="button" role="menuitem" disabled={sending} onClick={() => { setMenuOpen(false); fileInputRef.current?.click(); }}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h2.4c.6 0 1.1.3 1.4.8l.7 1.2H17.5A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-11Z" /><path d="M12 10.5v5M9.5 13h5" /></svg>
-                    Upload Files
+                    {t('tasks.comments.uploadFiles')}
                 </button>
                 <button type="button" role="menuitem" disabled={sending} onClick={() => { setMenuOpen(false); imageInputRef.current?.click(); }}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5" /><circle cx="9" cy="9.5" r="1.5" /><path d="m5 16 3.5-3.2a1.6 1.6 0 0 1 2.2.1L15 17" /><path d="m13.5 15.5 1.6-1.5a1.6 1.6 0 0 1 2.2.1l1.7 1.6" /></svg>
-                    Add Image
+                    {t('tasks.comments.addImage')}
                 </button>
             </div>}
                 <input
@@ -436,7 +445,7 @@ function CommentsPanel({ taskId, members, dirtyRef, onChanged }) {
                     type="file"
                     multiple
                     hidden
-                    aria-label="Pilih berkas lampiran"
+                    aria-label={t('tasks.comments.chooseFiles')}
                     disabled={sending}
                     onChange={event => { addFiles(event.target.files); event.target.value = ''; }}
                 />
@@ -446,16 +455,16 @@ function CommentsPanel({ taskId, members, dirtyRef, onChanged }) {
                     accept="image/*"
                     multiple
                     hidden
-                    aria-label="Pilih gambar lampiran"
+                    aria-label={t('tasks.comments.chooseImages')}
                     disabled={sending}
                     onChange={event => { addFiles(event.target.files); event.target.value = ''; }}
                 />
                 </div>
-                <button type="submit" className="projects-composer-send" aria-label="Kirim komentar" disabled={sending || (!draft.trim() && pending.length === 0)}>
+                <button type="submit" className="projects-composer-send" aria-label={t('tasks.comments.send')} disabled={sending || (!draft.trim() && pending.length === 0)}>
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 3-6 18-4-8-8-4 18-6Z" /><path d="m11 13 10-10" /></svg>
                 </button>
             </div>
-            {suggestions.length > 0 && <ul className="projects-mention-menu" role="listbox" aria-label="Saran mention">
+            {suggestions.length > 0 && <ul className="projects-mention-menu" role="listbox" aria-label={t('tasks.comments.mentionSuggestions')}>
                 {suggestions.map(member => <li key={member.user_id}>
                     <button type="button" role="option" aria-selected={false} onClick={() => pickMention(member)}>
                         <span className="projects-avatar" aria-hidden="true">{member.user?.name?.slice(0, 1)}</span>
@@ -463,13 +472,14 @@ function CommentsPanel({ taskId, members, dirtyRef, onChanged }) {
                     </button>
                 </li>)}
             </ul>}
-            {mentionIds.length > 0 && <p className="projects-composer-hint">{mentionIds.length} anggota akan di-mention.</p>}
+            {mentionIds.length > 0 && <p className="projects-composer-hint">{t('tasks.comments.mentionCount', { count: mentionIds.length })}</p>}
             {error && <p className="projects-error" role="alert">{error}</p>}
         </form>
     </div>;
 }
 
 export function TaskDetail({ taskId, project, members, activities, priorities, user, canManage, navigate, onRefresh, dirtyRef }) {
+    const { t, intlLocale } = useI18n();
     const [task, setTask] = useState(null);
     const [form, setForm] = useState({ title: '', description: '', status: 'todo', priority_id: '', due_date: '', assignee_ids: [] });
     const [attachments, setAttachments] = useState([]);
@@ -583,7 +593,7 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
     function onFiles(event) {
         const files = Array.from(event.target.files ?? []);
         const tooBig = files.filter(file => file.size > MAX_FILE_BYTES);
-        setFileError(tooBig.length ? `${tooBig.map(file => file.name).join(', ')} melebihi batas 10 MB per file.` : '');
+        setFileError(tooBig.length ? t('tasks.fileTooLarge', { names: tooBig.map(file => file.name).join(', '), count: tooBig.length }) : '');
         const accepted = files.filter(file => file.size <= MAX_FILE_BYTES);
         if (accepted.length) {
             setPending(current => [...current, ...accepted]);
@@ -596,7 +606,7 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
     function onSubmitFiles(event) {
         const files = Array.from(event.target.files ?? []);
         const tooBig = files.filter(file => file.size > MAX_FILE_BYTES);
-        setSubmitError(tooBig.length ? `${tooBig.map(file => file.name).join(', ')} melebihi batas 10 MB per file.` : '');
+        setSubmitError(tooBig.length ? t('tasks.fileTooLarge', { names: tooBig.map(file => file.name).join(', '), count: tooBig.length }) : '');
         setSubmitNotice('');
         const accepted = files.filter(file => file.size <= MAX_FILE_BYTES);
         if (accepted.length) setSubmitPending(current => [...current, ...accepted]);
@@ -615,7 +625,7 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
             if (Array.isArray(created) && created.length) {
                 setAttachments(current => [...current.filter(item => !created.some(fresh => fresh.id === item.id)), ...created]);
             }
-            setSubmitNotice('Berkas berhasil dikumpulkan.');
+            setSubmitNotice(t('tasks.submitted.success'));
             notifyProjectsChanged();
         } catch (failure) {
             setSubmitError(failure.message);
@@ -632,14 +642,14 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
             notifyProjectsChanged();
         } catch (failure) {
             setError(failure.status === 404 || failure.status === 405
-                ? 'Penghapusan lampiran belum tersedia di server.'
+                ? t('tasks.detail.deleteUnavailable')
                 : failure.message);
         }
     }
 
     async function save(event) {
         event.preventDefault();
-        if (!form.title.trim()) { setError('Title wajib diisi.'); setTab('project-info'); return; }
+        if (!form.title.trim()) { setError(t('tasks.detail.titleRequired')); setTab('project-info'); return; }
         setSaving(true); setError(''); setNotice('');
         try {
             const payload = {
@@ -658,7 +668,7 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
             dirtyRef.current = false;
             const fresh = updated?.data ?? updated;
             if (fresh) applyTask(fresh);
-            setNotice('Perubahan task disimpan.');
+            setNotice(t('tasks.detail.saved'));
             notifyProjectsChanged();
             onRefresh?.();
         } catch (failure) {
@@ -681,51 +691,51 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
 
     const creator = task?.creator?.name ?? members.find(member => member.user_id === task?.created_by_id)?.user?.name ?? '—';
     const tabs = [
-        { id: 'project-info', label: 'Task Info' },
-        { id: 'comments', label: 'Comments' },
-        { id: 'project-activity', label: 'Task Activity' },
-        { id: 'project-setting', label: 'Project Setting' },
+        { id: 'project-info', label: t('tasks.tabs.info') },
+        { id: 'comments', label: t('tasks.tabs.comments') },
+        { id: 'project-activity', label: t('tasks.tabs.activity') },
+        { id: 'project-setting', label: t('tasks.tabs.setting') },
     ];
 
     return <>
-        <ProjectTabs items={tabs} active={tab} onChange={setTab} label="Navigasi task" />
+        <ProjectTabs items={tabs} active={tab} onChange={setTab} label={t('tasks.tabs.nav')} />
         <div className="projects-panel" id={`projects-panel-${tab}`} role="tabpanel" aria-labelledby={`projects-tab-${tab}`}>
             {tab === 'comments' && <CommentsPanel taskId={taskId} members={members} dirtyRef={dirtyRef} onChanged={onRefresh} />}
-            {tab === 'project-activity' && <ActivityTab activities={taskActivities} emptyLabel="Belum ada aktivitas pada task ini." />}
+            {tab === 'project-activity' && <ActivityTab activities={taskActivities} emptyLabel={t('tasks.activity.empty')} />}
             {tab === 'project-setting' && project && <SettingsTab project={project} members={members} canManage={canManage} navigate={navigate} onRefresh={onRefresh} />}
             {tab === 'project-info' && <>
-                {loading && !task && <p className="projects-empty" role="status">Memuat task…</p>}
+                {loading && !task && <p className="projects-empty" role="status">{t('tasks.detail.loading')}</p>}
                 <form className="projects-task-detail" onSubmit={save}>
                     <div className="projects-field">
-                        <label className="projects-field-label" htmlFor="projects-detail-title">Title</label>
+                        <label className="projects-field-label" htmlFor="projects-detail-title">{t('tasks.detail.title')}</label>
                         <div className="projects-field-body"><input id="projects-detail-title" value={form.title} maxLength={200} onChange={event => update('title', event.target.value)} /></div>
                     </div>
 
                     <div className="projects-grid-2">
                         <div className="projects-inline-field">
-                            <span className="projects-inline-label">Created By</span>
+                            <span className="projects-inline-label">{t('tasks.detail.createdBy')}</span>
                             <span className="projects-pill projects-pill-static">
                                 {creator} <span className="projects-avatar" aria-hidden="true">{creator.slice(0, 1)}</span>
                             </span>
                         </div>
                         <div className="projects-inline-field">
-                            <span className="projects-inline-label">Assignee</span>
+                            <span className="projects-inline-label">{t('tasks.detail.assignee')}</span>
                             <AssigneePicker ids={form.assignee_ids} members={members} canManage={canManage} onChange={value => update('assignee_ids', value)} />
                         </div>
                     </div>
 
                     <div className="projects-field">
-                        <label className="projects-field-label" htmlFor="projects-detail-description">Description</label>
+                        <label className="projects-field-label" htmlFor="projects-detail-description">{t('tasks.detail.description')}</label>
                         <div className="projects-field-body"><textarea id="projects-detail-description" rows={7} value={form.description} onChange={event => update('description', event.target.value)} /></div>
                     </div>
 
                     <div className="projects-grid-2">
                         <div className="projects-inline-field">
-                            <span className="projects-inline-label">Priority</span>
+                            <span className="projects-inline-label">{t('tasks.detail.priority')}</span>
                             <PrioritySelect value={form.priority_id} options={options} onChange={value => update('priority_id', value)} />
                         </div>
                         <div className="projects-inline-field">
-                            <span className="projects-inline-label">Status</span>
+                            <span className="projects-inline-label">{t('tasks.detail.status')}</span>
                             <StatusSelect value={form.status} onChange={value => update('status', value)} />
                         </div>
                     </div>
@@ -733,30 +743,30 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
                     <div className="projects-grid-2 projects-grid-top">
                         <section className="projects-due">
                             <div className="projects-inline-field">
-                                <h3 className="projects-inline-label">Due Date</h3>
-                                <span className="projects-pill projects-pill-static">{form.due_date ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${form.due_date}T00:00:00`)) : 'Belum diatur'}</span>
+                                <h3 className="projects-inline-label">{t('tasks.detail.dueDate')}</h3>
+                                <span className="projects-pill projects-pill-static">{form.due_date ? new Intl.DateTimeFormat(intlLocale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${form.due_date}T00:00:00`)) : t('tasks.detail.notSet')}</span>
                             </div>
                             <CalendarPicker value={form.due_date} onChange={value => update('due_date', value)} id="projects-detail-calendar" />
                         </section>
 
                         <section className="projects-files">
-                            <h3>Instructions File</h3>
+                            <h3>{t('tasks.files.instructions')}</h3>
                             <div className="projects-file-box">
-                                <h4 className="projects-file-title">File upload</h4>
+                                <h4 className="projects-file-title">{t('tasks.files.upload')}</h4>
                                 <div className="projects-file-row">
-                                    <span>Attach file</span>
+                                    <span>{t('tasks.files.attach')}</span>
                                     <label className="projects-file-choose">
-                                        Choose file
-                                        <input type="file" multiple aria-label="Choose file" onChange={onFiles} />
+                                        {t('tasks.files.choose')}
+                                        <input type="file" multiple aria-label={t('tasks.files.choose')} onChange={onFiles} />
                                     </label>
-                                    <span className="projects-file-name">{pending.length ? pending.map(file => file.name).join(', ') : 'No file chosen'}</span>
+                                    <span className="projects-file-name">{pending.length ? pending.map(file => file.name).join(', ') : t('tasks.files.noFile')}</span>
                                 </div>
-                                <p className="projects-file-limit">Max 10 MB</p>
+                                <p className="projects-file-limit">{t('tasks.files.limit')}</p>
                                 {fileError && <p className="projects-error" role="alert">{fileError}</p>}
                                 {pending.length > 0 && <ul className="projects-file-list">
                                     {pending.map((file, index) => <li key={`${file.name}-${index}`}>
                                         <span>{file.name} <small>{formatFileSize(file.size)}</small></span>
-                                        <button type="button" aria-label={`Hapus ${file.name}`} onClick={() => setPending(current => current.filter((_, i) => i !== index))}>×</button>
+                                        <button type="button" aria-label={t('tasks.removeFile', { name: file.name })} onClick={() => setPending(current => current.filter((_, i) => i !== index))}>×</button>
                                     </li>)}
                                 </ul>}
                                 {instructionFiles.length > 0 && <ul className="projects-file-list projects-file-existing">
@@ -767,9 +777,9 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
                     </div>
 
                     <section className="projects-submitted">
-                        <h3>Submitted Files</h3>
+                        <h3>{t('tasks.submitted.heading')}</h3>
                         {submittedFiles.length === 0
-                            ? <p className="projects-empty">Belum ada file yang dikumpulkan.</p>
+                            ? <p className="projects-empty">{t('tasks.submitted.empty')}</p>
                             : <ul className="projects-submitted-list">
                                 {submittedFiles.map(attachment => <SubmittedFileItem
                                     key={attachment.id}
@@ -779,22 +789,22 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
                                 />)}
                             </ul>}
 
-                        {canSubmit && <div className="projects-submit" role="group" aria-label="Submit File">
+                        {canSubmit && <div className="projects-submit" role="group" aria-label={t('tasks.submitted.submit')}>
                             <div className="projects-file-box">
-                                <h4 className="projects-file-title">Submit File</h4>
+                                <h4 className="projects-file-title">{t('tasks.submitted.submit')}</h4>
                                 <div className="projects-file-row">
-                                    <span>Attach file</span>
+                                    <span>{t('tasks.files.attach')}</span>
                                     <span className="projects-file-choose">
-                                        Choose file
-                                        <input type="file" multiple aria-label="Choose file to submit" disabled={submitting} onChange={onSubmitFiles} />
+                                        {t('tasks.files.choose')}
+                                        <input type="file" multiple aria-label={t('tasks.submitted.chooseToSubmit')} disabled={submitting} onChange={onSubmitFiles} />
                                     </span>
-                                    <span className="projects-file-name">{submitPending.length ? submitPending.map(file => file.name).join(', ') : 'No file chosen'}</span>
+                                    <span className="projects-file-name">{submitPending.length ? submitPending.map(file => file.name).join(', ') : t('tasks.files.noFile')}</span>
                                 </div>
-                                <p className="projects-file-limit">Max 10 MB</p>
+                                <p className="projects-file-limit">{t('tasks.files.limit')}</p>
                                 {submitPending.length > 0 && <ul className="projects-file-list">
                                     {submitPending.map((file, index) => <li key={`${file.name}-${index}`}>
                                         <span>{file.name} <small>{formatFileSize(file.size)}</small></span>
-                                        <button type="button" aria-label={`Batal kumpulkan ${file.name}`} disabled={submitting} onClick={() => setSubmitPending(current => current.filter((_, i) => i !== index))}>×</button>
+                                        <button type="button" aria-label={t('tasks.submitted.cancelFile', { name: file.name })} disabled={submitting} onClick={() => setSubmitPending(current => current.filter((_, i) => i !== index))}>×</button>
                                     </li>)}
                                 </ul>}
                             </div>
@@ -802,7 +812,7 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
                             {submitNotice && <p className="projects-notice" role="status">{submitNotice}</p>}
                             <div className="projects-submit-actions">
                                 <button type="button" className="projects-primary" disabled={submitting || submitPending.length === 0} onClick={submitFiles}>
-                                    {submitting ? 'Mengirim…' : 'Submit File'}
+                                    {submitting ? t('tasks.submitted.submitting') : t('tasks.submitted.submit')}
                                 </button>
                             </div>
                         </div>}
@@ -812,8 +822,8 @@ export function TaskDetail({ taskId, project, members, activities, priorities, u
                     {notice && <p className="projects-notice" role="status">{notice}</p>}
 
                     <div className="projects-form-actions projects-form-actions-center">
-                        <button type="submit" className="projects-primary" disabled={saving}>Save Changes</button>
-                        <button type="button" className="projects-secondary" disabled={saving} onClick={cancel}>Cancel</button>
+                        <button type="submit" className="projects-primary" disabled={saving}>{t('tasks.detail.save')}</button>
+                        <button type="button" className="projects-secondary" disabled={saving} onClick={cancel}>{t('tasks.detail.cancel')}</button>
                     </div>
                 </form>
             </>}

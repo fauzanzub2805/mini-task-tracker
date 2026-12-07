@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { initials } from '../../lib/format.js';
+import { useI18n } from '../../lib/i18n.js';
 import { DEFAULT_TASK_FILTERS, filterTasks, TaskFilters } from '../projects/TaskFilters.jsx';
 import { notifyProjectsChanged, priorityKey, priorityLabel, projectsApi, statusLabel } from '../projects/projectsApi.js';
 
 // Kolom Kanban mengikuti urutan status Figma: Open Task → Finished.
+// Judul kolom diambil dari statusLabel() saat render agar ikut bahasa aktif.
 export const KANBAN_COLUMNS = [
-    { status: 'todo', label: 'Open Task', tone: 'open' },
-    { status: 'in_progress', label: 'In Progress', tone: 'progress' },
-    { status: 'finish_dev', label: 'Finish Dev', tone: 'finish-dev' },
-    { status: 'testing', label: 'Testing', tone: 'testing' },
-    { status: 'done', label: 'Finished', tone: 'finished' },
+    { status: 'todo', tone: 'open' },
+    { status: 'in_progress', tone: 'progress' },
+    { status: 'finish_dev', tone: 'finish-dev' },
+    { status: 'testing', tone: 'testing' },
+    { status: 'done', tone: 'finished' },
 ];
 
 function CommentIcon() {
@@ -28,13 +30,14 @@ function taskAssignees(task) {
 const AVATAR_LIMIT = 2;
 
 function TaskCard({ task, dragging, onDragStart, onDragEnd, onOpen }) {
+    const { t } = useI18n();
     const count = task.comments_count ?? 0;
     const assignees = taskAssignees(task);
     const shown = assignees.slice(0, AVATAR_LIMIT);
     const extra = assignees.length - shown.length;
     const assigneeLabel = assignees.length
-        ? `Ditugaskan ke ${assignees.map(person => person.name).join(', ')}`
-        : 'Belum ditugaskan';
+        ? t('board.kanban.assignedTo', { names: assignees.map(person => person.name).join(', ') })
+        : t('board.kanban.unassigned');
 
     return <article
         className={`kanban-card${dragging ? ' is-dragging' : ''}`}
@@ -50,13 +53,13 @@ function TaskCard({ task, dragging, onDragStart, onDragEnd, onOpen }) {
         }}
         role="link"
         tabIndex={0}
-        aria-label={`Task ${task.title}`}
+        aria-label={t('board.kanban.taskCard', { title: task.title })}
     >
         <h3>{task.title}</h3>
         <div className="kanban-card-meta">
             <span className={`projects-priority-pill priority-${priorityKey(task.priority)}`}>{priorityLabel(task.priority)}</span>
             <span className="kanban-card-spacer" />
-            <span className="kanban-comments" aria-label={`${count} komentar`}>
+            <span className="kanban-comments" aria-label={t('board.kanban.comments', { count })}>
                 <CommentIcon /><span aria-hidden="true">{count}</span>
             </span>
             <span className={`kanban-assignees${assignees.length ? '' : ' is-unassigned'}`} title={assigneeLabel}>
@@ -81,6 +84,7 @@ function TaskCard({ task, dragging, onDragStart, onDragEnd, onOpen }) {
  * endpoint update task yang sudah ada.
  */
 export function KanbanBoard({ user = null }) {
+    const { t } = useI18n();
     const [projects, setProjects] = useState([]);
     const [priorities, setPriorities] = useState([]);
     const [users, setUsers] = useState([]);
@@ -192,7 +196,7 @@ export function KanbanBoard({ user = null }) {
 
     return <div className="kanban-page">
         <div className="kanban-heading">
-            <h1>Kanban Board : Task Status Monitoring</h1>
+            <h1>{t('board.kanban.title')}</h1>
         </div>
 
         <TaskFilters
@@ -204,17 +208,18 @@ export function KanbanBoard({ user = null }) {
             showStatus={false}
         />
 
-        {loading && <p className="projects-empty" role="status">Memuat task…</p>}
+        {loading && <p className="projects-empty" role="status">{t('board.kanban.loading')}</p>}
         {error && <p className="projects-error" role="alert">{error}</p>}
 
         <div className="kanban-scroll">
             <div className="kanban-board">
                 {KANBAN_COLUMNS.map(column => {
                     const cards = byStatus[column.status] ?? [];
+                    const label = statusLabel(column.status);
                     return <section
                         key={column.status}
                         className={`kanban-column tone-${column.tone}${overStatus === column.status ? ' is-over' : ''}`}
-                        aria-label={`${column.label}, ${cards.length} task`}
+                        aria-label={t('board.kanban.column', { status: label, count: cards.length })}
                         onDragOver={event => {
                             event.preventDefault();
                             if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -227,7 +232,7 @@ export function KanbanBoard({ user = null }) {
                     >
                         <header className="kanban-column-head">
                             <span className="kanban-dot" aria-hidden="true" />
-                            <h2>{statusLabel(column.status) || column.label}</h2>
+                            <h2>{label}</h2>
                             <span className="kanban-count">{cards.length}</span>
                         </header>
                         <div className="kanban-column-body">
@@ -239,7 +244,7 @@ export function KanbanBoard({ user = null }) {
                                 onDragEnd={onDragEnd}
                                 onOpen={openTask}
                             />)}
-                            {cards.length === 0 && <p className="kanban-empty">Belum ada task.</p>}
+                            {cards.length === 0 && <p className="kanban-empty">{t('board.kanban.empty')}</p>}
                         </div>
                     </section>;
                 })}

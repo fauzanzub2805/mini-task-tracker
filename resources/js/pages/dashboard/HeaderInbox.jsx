@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../lib/i18n.js';
 
 // Kartu notifikasi tetap memakai popup; ikon Chat langsung menuju halaman
 // Profile > Message dan menampilkan jumlah pesan belum dibaca dari backend.
 // Items notifikasi: { id, recipientId, title, body, readAt }.
 export function HeaderInbox({ userId, notifications = [], chatUnread = 0, unreadCount, loading = false, error = '', busy = false, onRead, onReadAll, onRetry, onLoadMore }) {
+    const { t, intlLocale } = useI18n();
     const [open, setOpen] = useState(false);
     const [read, setRead] = useState([]);
     const root = useRef(null);
@@ -38,7 +40,7 @@ export function HeaderInbox({ userId, notifications = [], chatUnread = 0, unread
             ref={trigger}
             type="button"
             className="dashboard-inbox-trigger"
-            aria-label={`Notifikasi${unread ? `, ${unread} belum dibaca` : ''}`}
+            aria-label={unread ? t('messages.inbox.notificationsUnread', { count: unread }) : t('messages.inbox.notifications')}
             aria-expanded={open}
             aria-controls={open ? 'dashboard-inbox-panel' : undefined}
             onClick={() => setOpen(value => !value)}
@@ -53,7 +55,7 @@ export function HeaderInbox({ userId, notifications = [], chatUnread = 0, unread
         <a
             className="dashboard-inbox-trigger"
             href="/profile/messages"
-            aria-label={`Chat${chatUnread ? `, ${chatUnread} belum dibaca` : ''}`}
+            aria-label={chatUnread ? t('messages.inbox.chatUnread', { count: chatUnread }) : t('messages.inbox.chat')}
         >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 3C6.5 3 3 6.4 3 10.5c0 4 3.2 7 8.5 9.5v-3C17 17 21 14.5 21 10.5S17 3 12 3Z" />
@@ -66,19 +68,19 @@ export function HeaderInbox({ userId, notifications = [], chatUnread = 0, unread
 
         {open && <section id="dashboard-inbox-panel" className="dashboard-inbox-panel" aria-labelledby="dashboard-inbox-title">
             <div className="dashboard-inbox-heading">
-                <h2 id="dashboard-inbox-title">Notifikasi</h2>
-                <button ref={closeButton} type="button" aria-label="Tutup Notifikasi" onClick={() => { trigger.current?.focus(); setOpen(false); }}>×</button>
+                <h2 id="dashboard-inbox-title">{t('messages.inbox.notifications')}</h2>
+                <button ref={closeButton} type="button" aria-label={t('messages.inbox.close')} onClick={() => { trigger.current?.focus(); setOpen(false); }}>×</button>
             </div>
-            {onReadAll && unread > 0 && <button type="button" className="dashboard-notification-action" disabled={busy} onClick={onReadAll}>Tandai semua dibaca</button>}
-            {error && <div className="dashboard-notification-error" role="alert"><p>{error}</p>{onRetry && <button type="button" disabled={busy} onClick={onRetry}>Coba lagi</button>}</div>}
-            {loading && <p role="status" className="dashboard-inbox-empty">Memuat notifikasi…</p>}
+            {onReadAll && unread > 0 && <button type="button" className="dashboard-notification-action" disabled={busy} onClick={onReadAll}>{t('messages.inbox.markAllRead')}</button>}
+            {error && <div className="dashboard-notification-error" role="alert"><p>{error}</p>{onRetry && <button type="button" disabled={busy} onClick={onRetry}>{t('messages.retry')}</button>}</div>}
+            {loading && <p role="status" className="dashboard-inbox-empty">{t('messages.inbox.loading')}</p>}
             {items.length ? <ul>{items.map(item => <li key={item.id} className={isUnread(item) ? 'is-unread' : ''}>
                 <h3>{item.url ? <a href={item.url}>{item.title}</a> : item.title}</h3>
                 <p>{item.body}</p>
-                {item.createdAt && <time dateTime={item.createdAt}>{new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.createdAt))}</time>}
-                {isUnread(item) && <button type="button" disabled={busy} onClick={() => onRead ? onRead(item.id) : setRead(previous => [...previous, item.id])}>Tandai dibaca</button>}
-            </li>)}</ul> : !loading && !error && <p className="dashboard-inbox-empty">Belum ada notifikasi.</p>}
-            {onLoadMore && <button type="button" className="dashboard-notification-action" disabled={busy} onClick={onLoadMore}>Muat lebih banyak</button>}
+                {item.createdAt && <time dateTime={item.createdAt}>{new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.createdAt))}</time>}
+                {isUnread(item) && <button type="button" disabled={busy} onClick={() => onRead ? onRead(item.id) : setRead(previous => [...previous, item.id])}>{t('messages.inbox.markRead')}</button>}
+            </li>)}</ul> : !loading && !error && <p className="dashboard-inbox-empty">{t('messages.inbox.empty')}</p>}
+            {onLoadMore && <button type="button" className="dashboard-notification-action" disabled={busy} onClick={onLoadMore}>{t('messages.inbox.loadMore')}</button>}
         </section>}
     </div>;
 }

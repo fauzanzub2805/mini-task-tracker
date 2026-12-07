@@ -1,3 +1,5 @@
+import { getIntlLocale } from './i18n.js';
+
 export function initials(name) {
     const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return '?';
@@ -17,7 +19,7 @@ export function formatTime(value) {
 export function formatDateTime(value) {
     const date = value ? new Date(value) : null;
     if (!date || Number.isNaN(date.getTime())) return '';
-    return new Intl.DateTimeFormat('id-ID', {
+    return new Intl.DateTimeFormat(getIntlLocale(), {
         day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
     }).format(date);
 }

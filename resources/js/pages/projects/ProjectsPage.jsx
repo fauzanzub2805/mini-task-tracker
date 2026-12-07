@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../../lib/i18n.js';
 import { Modal, ProjectDetail } from './ProjectDetail.jsx';
 import { TaskDetail } from './TaskDetail.jsx';
 import { ProjectImageField } from './ProjectImageField.jsx';
@@ -12,12 +13,8 @@ import {
     statusLabel,
 } from './projectsApi.js';
 
-const SORT_OPTIONS = [
-    { id: 'alphabet', label: 'Alphabet (A-Z)' },
-    { id: 'newest', label: 'Newest → Oldest' },
-    { id: 'oldest', label: 'Oldest → Newest' },
-    { id: 'tasks', label: 'Amount of Task (Big → Small)' },
-];
+// Label diterjemahkan saat render lewat `projects.sort.<id>`.
+const SORT_OPTIONS = ['alphabet', 'newest', 'oldest', 'tasks'];
 
 function readPath() {
     if (typeof window === 'undefined') return '/projects';
@@ -86,34 +83,36 @@ export function canCreateProject(user) {
 }
 
 function Toolbar({ search, onSearch, onCreate, canCreate, sortOpen, onSortOpen, sort, onSort, onApplySearch }) {
+    const { t } = useI18n();
     return <div className="projects-toolbar">
         <form className="projects-search" role="search" onSubmit={event => { event.preventDefault(); onApplySearch(); }}>
             <input
                 type="search"
-                aria-label="Find a project"
-                placeholder="Find a project..."
+                aria-label={t('projects.search.project')}
+                placeholder={t('projects.search.projectPlaceholder')}
                 value={search}
                 onChange={event => onSearch(event.target.value)}
             />
-            <button type="submit" className="projects-search-button" aria-label="Cari project">⌕</button>
+            <button type="submit" className="projects-search-button" aria-label={t('projects.search.projectSubmit')}>⌕</button>
         </form>
         <div className="projects-sort">
-            <button type="button" className="projects-tool-button" aria-label="Urutkan project" aria-expanded={sortOpen} onClick={onSortOpen}>⇅</button>
-            {sortOpen && <ul className="projects-menu projects-sort-menu" role="listbox" aria-label="Select Sort">
-                <li className="projects-sort-title" aria-hidden="true">Select Sort</li>
-                {SORT_OPTIONS.map(option => <li key={option.id}>
-                    <button type="button" role="option" aria-selected={sort === option.id} onClick={() => onSort(option.id)}>
-                        {option.label}{sort === option.id && <span aria-hidden="true">✓</span>}
+            <button type="button" className="projects-tool-button" aria-label={t('projects.sort.button')} aria-expanded={sortOpen} onClick={onSortOpen}>⇅</button>
+            {sortOpen && <ul className="projects-menu projects-sort-menu" role="listbox" aria-label={t('projects.sort.title')}>
+                <li className="projects-sort-title" aria-hidden="true">{t('projects.sort.title')}</li>
+                {SORT_OPTIONS.map(option => <li key={option}>
+                    <button type="button" role="option" aria-selected={sort === option} onClick={() => onSort(option)}>
+                        {t(`projects.sort.${option}`)}{sort === option && <span aria-hidden="true">✓</span>}
                     </button>
                 </li>)}
             </ul>}
         </div>
-        {canCreate && <button type="button" className="projects-create" onClick={onCreate}>Create New Project</button>}
+        {canCreate && <button type="button" className="projects-create" onClick={onCreate}>{t('projects.create.button')}</button>}
     </div>;
 }
 
 function ProjectCards({ projects, navigate }) {
-    if (!projects.length) return <p className="projects-empty">Belum ada project. Buat project baru untuk mulai bekerja.</p>;
+    const { t } = useI18n();
+    if (!projects.length) return <p className="projects-empty">{t('projects.list.empty')}</p>;
 
     return <div className="projects-grid">
         {projects.map(project => <a
@@ -124,19 +123,20 @@ function ProjectCards({ projects, navigate }) {
         >
             <div className="projects-card-media">
                 {project.image_url
-                    ? <img src={project.image_url} alt={`Gambar project ${project.name}`} />
-                    : <div className="projects-image-placeholder" role="img" aria-label="Insert Image">
+                    ? <img src={project.image_url} alt={t('projects.image.alt', { name: project.name })} />
+                    : <div className="projects-image-placeholder" role="img" aria-label={t('projects.image.placeholder')}>
                         <span aria-hidden="true">!</span>
-                        <p>Insert Image</p>
+                        <p>{t('projects.image.placeholder')}</p>
                     </div>}
             </div>
             <h2>{project.name}</h2>
-            <p>{project.description || '(No detailed information of project)'}</p>
+            <p>{project.description || t('projects.noDescription')}</p>
         </a>)}
     </div>;
 }
 
 function CreateProjectForm({ onClose, onCreated }) {
+    const { t } = useI18n();
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [image, setImage] = useState(null);
@@ -145,7 +145,7 @@ function CreateProjectForm({ onClose, onCreated }) {
 
     async function submit(event) {
         event.preventDefault();
-        if (!name.trim()) { setError('Nama project wajib diisi.'); return; }
+        if (!name.trim()) { setError(t('projects.form.nameRequired')); return; }
         setBusy(true); setError('');
         try {
             const created = await projectsApi.create({ name: name.trim(), description, ...(image ? { image } : {}) });
@@ -158,25 +158,26 @@ function CreateProjectForm({ onClose, onCreated }) {
         }
     }
 
-    return <form className="projects-form" onSubmit={submit} aria-label="Create New Project">
+    return <form className="projects-form" onSubmit={submit} aria-label={t('projects.create.button')}>
         <div className="projects-field">
-            <label className="projects-field-label" htmlFor="projects-new-name">Project Name</label>
+            <label className="projects-field-label" htmlFor="projects-new-name">{t('projects.form.name')}</label>
             <div className="projects-field-body"><input id="projects-new-name" disabled={busy} value={name} maxLength={200} required onChange={event => setName(event.target.value)} /></div>
         </div>
         <div className="projects-field">
-            <label className="projects-field-label" htmlFor="projects-new-description">Description</label>
+            <label className="projects-field-label" htmlFor="projects-new-description">{t('projects.form.description')}</label>
             <div className="projects-field-body"><textarea id="projects-new-description" disabled={busy} rows={4} value={description} onChange={event => setDescription(event.target.value)} /></div>
         </div>
         <ProjectImageField image={image} onChange={setImage} disabled={busy} />
         {error && <p className="projects-error" role="alert">{error}</p>}
         <div className="projects-form-actions">
-            <button type="submit" className="projects-primary" disabled={busy}>Create Project</button>
-            <button type="button" className="projects-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+            <button type="submit" className="projects-primary" disabled={busy}>{t('projects.create.submit')}</button>
+            <button type="button" className="projects-secondary" disabled={busy} onClick={onClose}>{t('projects.common.cancel')}</button>
         </div>
     </form>;
 }
 
 function TasksOverview({ projects, priorities, users, user, query, params, navigate }) {
+    const { t } = useI18n();
     const [rows, setRows] = useState([]);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(true);
@@ -210,19 +211,19 @@ function TasksOverview({ projects, priorities, users, user, query, params, navig
             users={users}
         />
         <div className="projects-table-card">
-            <h2>All Tasks</h2>
-            {loading && <p role="status">Memuat task…</p>}
+            <h2>{t('projects.tasks.title')}</h2>
+            {loading && <p role="status">{t('projects.tasks.loading')}</p>}
             {error && <p className="projects-error" role="alert">{error}</p>}
             {!loading && visibleRows.length === 0 && <p className="projects-empty">
-                {filtered || query ? 'Tidak ada task yang cocok dengan filter.' : 'Belum ada task.'}
+                {filtered || query ? t('projects.tasks.noMatch') : t('projects.tasks.empty')}
             </p>}
             {visibleRows.length > 0 && <div className="projects-table-scroll">
                 <table className="projects-table">
-                    <thead><tr>{['Task', 'Project', 'Assignee', 'Priority', 'Status'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                    <thead><tr>{['task', 'project', 'assignee', 'priority', 'status'].map(column => <th key={column} scope="col">{t(`projects.col.${column}`)}</th>)}</tr></thead>
                     <tbody>{visibleRows.map(task => <tr key={`${task.project.id}-${task.id}`}>
                         <td><a href={`/projects/${task.project.id}/tasks/${task.id}`}>{task.title}</a></td>
                         <td><a href={`/projects/${task.project.id}`}>{task.project.name}</a></td>
-                        <td>{task.assignees?.map(person => person.name).join(', ') || task.assignee?.name || 'Unassigned'}</td>
+                        <td>{task.assignees?.map(person => person.name).join(', ') || task.assignee?.name || t('projects.unassigned')}</td>
                         <td><span className={`projects-priority-pill priority-${priorityKey(task.priority)}`}>{priorityLabel(task.priority)}</span></td>
                         <td><span className={`projects-status-badge status-${statusClass(task.status)}`}>{statusLabel(task.status)}</span></td>
                     </tr>)}</tbody>
@@ -233,6 +234,7 @@ function TasksOverview({ projects, priorities, users, user, query, params, navig
 }
 
 function TeamsOverview({ projects }) {
+    const { t } = useI18n();
     const [rows, setRows] = useState([]);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(true);
@@ -249,13 +251,13 @@ function TeamsOverview({ projects }) {
     }, [projects]);
 
     return <div className="projects-table-card">
-        <h2>All Teams</h2>
-        {loading && <p role="status">Memuat anggota project…</p>}
+        <h2>{t('projects.teams.title')}</h2>
+        {loading && <p role="status">{t('projects.teams.loading')}</p>}
         {error && <p className="projects-error" role="alert">{error}</p>}
-        {!loading && rows.length === 0 && <p className="projects-empty">Belum ada project.</p>}
+        {!loading && rows.length === 0 && <p className="projects-empty">{t('projects.teams.empty')}</p>}
         {rows.length > 0 && <div className="projects-table-scroll">
             <table className="projects-table">
-                <thead><tr>{['Project', 'Manager', 'Members', 'Total'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <thead><tr>{['project', 'manager', 'members', 'total'].map(column => <th key={column} scope="col">{t(`projects.col.${column}`)}</th>)}</tr></thead>
                 <tbody>{rows.map(({ project, members }) => <tr key={project.id}>
                     <td><a href={`/projects/${project.id}`}>{project.name}</a></td>
                     <td>{members.filter(member => member.role?.name === 'manager').map(member => member.user?.name).join(', ') || '—'}</td>
@@ -268,6 +270,7 @@ function TeamsOverview({ projects }) {
 }
 
 export function ProjectsPage({ user = null, path }) {
+    const { t, locale } = useI18n();
     const { location, navigate } = useRoute(path);
     const route = parseRoute(location);
     const { projectId, taskId, view } = route;
@@ -410,12 +413,12 @@ export function ProjectsPage({ user = null, path }) {
             || project.name.toLowerCase().includes(term)
             || (project.description ?? '').toLowerCase().includes(term));
         const sorted = [...rows];
-        if (sort === 'alphabet') sorted.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+        if (sort === 'alphabet') sorted.sort((a, b) => a.name.localeCompare(b.name, locale));
         if (sort === 'newest') sorted.sort((a, b) => new Date(b.created_at ?? 0) - new Date(a.created_at ?? 0));
         if (sort === 'oldest') sorted.sort((a, b) => new Date(a.created_at ?? 0) - new Date(b.created_at ?? 0));
         if (sort === 'tasks') sorted.sort((a, b) => (b.tasks_count ?? 0) - (a.tasks_count ?? 0));
         return sorted;
-    }, [projects, search, sort]);
+    }, [projects, search, sort, locale]);
 
     // Mengetik pencarian di halaman detail mengarahkan kembali ke daftar project.
     useEffect(() => {
@@ -441,8 +444,10 @@ export function ProjectsPage({ user = null, path }) {
     return <div className="projects-page">
         <div className="projects-heading">
             <h1>{taskId
-                ? (taskTitle ?? 'Task Detail')
-                : projectId ? (project?.name ?? 'Project') : view === 'tasks' ? 'My Tasks' : view === 'teams' ? 'Teams' : 'Project'}</h1>
+                ? (taskTitle ?? t('projects.heading.taskDetail'))
+                : projectId ? (project?.name ?? t('projects.heading.project'))
+                    : view === 'tasks' ? t('projects.heading.myTasks')
+                        : view === 'teams' ? t('projects.heading.teams') : t('projects.heading.project')}</h1>
         </div>
 
         {/* Halaman My Tasks: pencarian task di atas filter bar (urutan Figma). */}
@@ -450,12 +455,12 @@ export function ProjectsPage({ user = null, path }) {
             <form className="projects-search" role="search" onSubmit={event => { event.preventDefault(); applySearch(); }}>
                 <input
                     type="search"
-                    aria-label="Find a task"
-                    placeholder="Find a task.."
+                    aria-label={t('projects.search.task')}
+                    placeholder={t('projects.search.taskPlaceholder')}
                     value={search}
                     onChange={event => setSearch(event.target.value)}
                 />
-                <button type="submit" className="projects-search-button" aria-label="Cari task">⌕</button>
+                <button type="submit" className="projects-search-button" aria-label={t('projects.search.taskSubmit')}>⌕</button>
             </form>
         </div>}
 
@@ -474,9 +479,9 @@ export function ProjectsPage({ user = null, path }) {
         {listError && <p className="projects-error" role="alert">{listError}</p>}
         {projectError && <p className="projects-error" role="alert">{projectError}</p>}
 
-        {!projectId && loadingList && <p className="projects-empty" role="status">Memuat project…</p>}
+        {!projectId && loadingList && <p className="projects-empty" role="status">{t('projects.list.loading')}</p>}
         {!projectId && !loadingList && !view && <>
-            {route.query && <p className="projects-search-note">Hasil pencarian untuk “{route.query}”.</p>}
+            {route.query && <p className="projects-search-note">{t('projects.search.resultsFor', { query: route.query })}</p>}
             <ProjectCards projects={visibleProjects} navigate={navigate} />
         </>}
         {!projectId && view === 'tasks' && <TasksOverview
@@ -490,7 +495,7 @@ export function ProjectsPage({ user = null, path }) {
         />}
         {!projectId && view === 'teams' && <TeamsOverview projects={projects} />}
 
-        {projectId && loadingProject && !project && <p className="projects-empty" role="status">Memuat detail project…</p>}
+        {projectId && loadingProject && !project && <p className="projects-empty" role="status">{t('projects.detail.loading')}</p>}
         {projectId && project && !taskId && <ProjectDetail
             project={project}
             tasks={tasks}
@@ -516,7 +521,7 @@ export function ProjectsPage({ user = null, path }) {
             dirtyRef={dirtyRef}
         />}
 
-        {creating && <Modal title="Create New Project" onClose={() => setCreating(false)} labelledBy="projects-create-title">
+        {creating && <Modal title={t('projects.create.button')} onClose={() => setCreating(false)} labelledBy="projects-create-title">
             <CreateProjectForm
                 onClose={() => setCreating(false)}
                 onCreated={created => {

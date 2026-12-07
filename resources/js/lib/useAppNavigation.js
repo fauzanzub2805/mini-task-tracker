@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useI18n } from './i18n.js';
 
 export function appPage(path) {
     if (path === '/dashboard') return 'dashboard';
     if (path === '/profile') return 'profile';
     if (path === '/profile/messages') return 'messages';
+    if (path === '/settings') return 'settings';
     if (path === '/kanban') return 'kanban';
     if (path === '/calendar') return 'calendar';
     if (/^\/projects(?:\/\d+(?:\/tasks\/\d+)?)?\/?$/.test(path)) return 'projects';
@@ -12,6 +14,7 @@ export function appPage(path) {
 
 // Only intercept application pages, never auth actions, downloads or external links.
 export function useAppNavigation(initialPage) {
+    const { t } = useI18n();
     const [route, setRoute] = useState(() => ({ page: initialPage, url: window.location.href }));
     useEffect(() => {
         function sync() {
@@ -43,9 +46,12 @@ export function useAppNavigation(initialPage) {
             window.removeEventListener('hashchange', sync);
         };
     }, []);
+    // Judul tab mengikuti bahasa aktif; scroll hanya saat rute berubah.
     useEffect(() => {
-        const labels = { dashboard: 'Dashboard', projects: 'Projects', profile: 'Profile', messages: 'Message', kanban: 'Kanban Board', calendar: 'Calendar' };
-        document.title = `${labels[route.page] ?? 'Dashboard'} · Rekayasa Task Tracker`;
+        const labels = { dashboard: 'nav.dashboard', projects: 'nav.projects', profile: 'nav.profile', messages: 'nav.message', kanban: 'nav.kanban', calendar: 'nav.calendar', settings: 'nav.settings' };
+        document.title = `${t(labels[route.page] ?? 'nav.dashboard')} · ${t('common.appName')}`;
+    }, [route, t]);
+    useEffect(() => {
         if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.();
         else window.scrollTo?.({ top: 0, behavior: 'instant' });
     }, [route]);

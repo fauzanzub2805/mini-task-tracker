@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { buildTimeline, dayNumber, GanttCalendar, projectRows, taskRows } from '../../resources/js/pages/calendar/GanttCalendar.jsx';
 import { DashboardApp } from '../../resources/js/pages/dashboard/DashboardApp.jsx';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
 // "Hari ini" dikunci agar posisi bar dan status overdue deterministik.
 const TODAY = new Date(2026, 10, 23, 12);
@@ -18,6 +19,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     window.history.replaceState({}, '', '/');
+    setLocale('en');
 });
 
 const projects = [
@@ -104,6 +106,7 @@ it('picks a readable scale for the visible range and always includes today', () 
     expect(long.scale).toBe('month');
     expect(buildTimeline([], TODAY, 'week').scale).toBe('week');
     expect(long.months[0].label).toBe('December 2024');
+    expect(buildTimeline([{ start: dayNumber(new Date(2025, 0, 1)), end: dayNumber(new Date(2026, 11, 31)) }], TODAY, 'auto', 'id').months[0].label).toBe('Desember 2024');
 });
 
 it('shows one bar per project with its deadline by default', async () => {
@@ -111,15 +114,15 @@ it('shows one bar per project with its deadline by default', async () => {
     render(<GanttCalendar />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Calendar : Project Deadline Timeline' })).toBeInTheDocument();
-    const list = screen.getByRole('list', { name: 'Daftar project' });
+    const list = screen.getByRole('list', { name: 'Project list' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-    expect(within(list).getByRole('button', { name: /^Project Google Vendor, 2 November 2026 sampai 10 December 2026, 1 dari 3 task selesai$/ })).toBeInTheDocument();
-    expect(within(list).getByRole('button', { name: /^Project Aplikasi Mobile.*melewati deadline$/ })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: /^Project Google Vendor, 2 November 2026 to 10 December 2026, 1 of 3 tasks done$/ })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: /^Project Aplikasi Mobile.*past deadline$/ })).toBeInTheDocument();
     expect(within(list).getByText('10 Dec 2026 · 33%')).toBeInTheDocument();
     expect(within(list).getByText('Overdue')).toBeInTheDocument();
-    expect(within(list).getByText('Belum ada deadline')).toBeInTheDocument();
+    expect(within(list).getByText('No deadline yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Project Deadlines' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('3 project · 1 melewati deadline · 1 belum punya deadline')).toBeInTheDocument();
+    expect(screen.getByText('3 projects · 1 past deadline · 1 without a deadline')).toBeInTheDocument();
 });
 
 it('opens the task timeline of a project and switches project from the bar', async () => {
@@ -131,25 +134,25 @@ it('opens the task timeline of a project and switches project from the bar', asy
 
     expect(screen.getByRole('heading', { level: 1, name: 'Calendar : Task Deadline Timeline' })).toBeInTheDocument();
     expect(window.location.search).toBe('?view=tasks&project=1');
-    const list = screen.getByRole('list', { name: 'Daftar task' });
+    const list = screen.getByRole('list', { name: 'Task list' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-    expect(within(list).getByRole('button', { name: 'Task Perbaikan Alur, 10 November 2026 sampai 10 December 2026, In Progress' })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: 'Task Perbaikan Alur, 10 November 2026 to 10 December 2026, In Progress' })).toBeInTheDocument();
     expect(within(list).getByText('In Progress · Dewi Anggraini')).toBeInTheDocument();
-    expect(within(list).getByText('Belum ada due date')).toBeInTheDocument();
+    expect(within(list).getByText('No due date yet')).toBeInTheDocument();
     // Warna bar mengikuti status task.
     expect(within(list).getByRole('button', { name: /^Task Perbaikan Alur/ }).closest('.gantt-row')).toHaveClass('gantt-tone-progress');
 
-    const bar = screen.getByRole('group', { name: 'Tampilan Gantt chart' });
+    const bar = screen.getByRole('group', { name: 'Gantt chart view' });
     fireEvent.click(within(bar).getByRole('button', { name: /Google Vendor/ }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Google Vendor' })).getByRole('option', { name: 'Aplikasi Mobile' }));
 
     expect(window.location.search).toBe('?view=tasks&project=2');
-    expect(screen.getByRole('button', { name: /^Task Uji Regresi.*Testing, melewati deadline$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Task Uji Regresi.*Testing, past deadline$/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Task Perbaikan Alur/ })).toBeNull();
 
     fireEvent.click(within(bar).getByRole('button', { name: 'Project Deadlines' }));
     expect(window.location.search).toBe('');
-    expect(screen.getByRole('list', { name: 'Daftar project' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Project list' })).toBeInTheDocument();
 });
 
 it('restores the task timeline from the URL and lets the scale be changed', async () => {
@@ -174,4 +177,17 @@ it('replaces the Calendar placeholder and opens task detail from a task bar', as
 
     expect(window.location.pathname).toBe('/projects/1/tasks/12');
     expect(window.location.search).toBe('');
+});
+
+it('renders the timeline in Indonesian', async () => {
+    setLocale('id');
+    setup();
+    render(<GanttCalendar />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kalender : Timeline Deadline Project' })).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Daftar project' });
+    expect(within(list).getByRole('button', { name: /^Project Google Vendor, 2 November 2026 sampai 10 Desember 2026, 1 dari 3 task selesai$/ })).toBeInTheDocument();
+    expect(within(list).getByText('Belum ada deadline')).toBeInTheDocument();
+    expect(screen.getByText('3 project · 1 melewati deadline · 1 belum punya deadline')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Skala: Otomatis/ })).toBeInTheDocument();
 });

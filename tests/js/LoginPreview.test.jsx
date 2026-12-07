@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LoginApp, PREVIEW_STATES } from '../../resources/js/pages/login/LoginApp.jsx';
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+import { setLocale } from '../../resources/js/lib/i18n.js';
+afterEach(() => { setLocale('en', { persist: false }); cleanup(); vi.unstubAllGlobals(); });
 it.each(Object.keys(PREVIEW_STATES))('preview %s is labeled and never makes authentication requests', state => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     render(<LoginApp previewState={state} user={{ name: 'Actual user' }} />);
@@ -24,4 +25,11 @@ it('real login does not expose preview controls or enable Google', () => {
     render(<LoginApp />);
     expect(screen.queryByText(/PREVIEW UI/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeDisabled();
+});
+it('preview labels and notices follow the Indonesian locale', () => {
+    setLocale('id', { persist: false });
+    render(<LoginApp previewState="wrong-token" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Kode OTP salah!');
+    expect(screen.getByRole('link', { name: 'Kembali ke login nyata' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Verifikasi' })).toBeDisabled();
 });

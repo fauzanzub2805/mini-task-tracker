@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TaskDetail } from '../../resources/js/pages/projects/TaskDetail.jsx';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); setLocale('en'); });
 
 const members = [
     { user_id: 1, user: { id: 1, name: 'Fulan bin Fulan' }, role: { id: 1, name: 'manager' } },
@@ -63,7 +64,7 @@ it('splits Instructions File from Submitted Files and shows the submitter name',
 it('shows the delete control on submitted files when the user may delete (Admin / Project Manager)', async () => {
     stubTask({ update: true, delete: true });
     renderDetail();
-    expect(await screen.findByRole('button', { name: 'Hapus hasil.png' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Delete hasil.png' })).toBeInTheDocument();
 });
 
 it('hides the delete control on submitted files when the user may not delete (Staff)', async () => {
@@ -71,7 +72,7 @@ it('hides the delete control on submitted files when the user may not delete (St
     renderDetail();
     // Tunggu task termuat lewat kehadiran nama berkasnya.
     expect(await screen.findByText('hasil.png')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Hapus hasil.png' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete hasil.png' })).toBeNull();
 });
 
 function makeFile(name, size, type = 'application/pdf') {
@@ -116,7 +117,7 @@ it('submits chosen files as a submission from the Task Info page without saving 
 
     await waitFor(() => expect(state.posted).not.toBeNull());
     expect(state.posted).toEqual({ kind: 'submission', files: ['laporan.pdf'] });
-    expect(await screen.findByText('Berkas berhasil dikumpulkan.')).toBeInTheDocument();
+    expect(await screen.findByText('Files submitted successfully.')).toBeInTheDocument();
     // Berkas baru langsung tampil di Submitted Files, dan form task tidak ikut disimpan.
     expect(screen.getByRole('link', { name: /laporan\.pdf/ })).toHaveAttribute('href', '/tasks/11/attachments/9');
     expect(state.methods.some(entry => entry.startsWith('PATCH') || entry.startsWith('PUT'))).toBe(false);
@@ -129,7 +130,7 @@ it('rejects submission files larger than 10 MB', async () => {
 
     fireEvent.change(screen.getByLabelText('Choose file to submit'), { target: { files: [makeFile('besar.zip', 11 * 1024 * 1024)] } });
 
-    expect(within(group).getByRole('alert')).toHaveTextContent('besar.zip melebihi batas 10 MB per file.');
+    expect(within(group).getByRole('alert')).toHaveTextContent('besar.zip exceeds the 10 MB limit per file.');
     expect(within(group).getByRole('button', { name: 'Submit File' })).toBeDisabled();
     expect(state.posted).toBeNull();
 });
@@ -139,4 +140,19 @@ it('hides the Submit File form when the user may not update the task', async () 
     renderDetail();
     expect(await screen.findByText('hasil.png')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Submit File' })).toBeNull();
+});
+
+it('renders the Task Info page in Indonesian when the locale is id', async () => {
+    setLocale('id');
+    stubSubmit({ update: true, delete: true });
+    renderDetail();
+
+    expect(await screen.findByRole('heading', { name: 'File Instruksi' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'File Terkumpul' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Hapus hasil.png' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).toBeInTheDocument();
+
+    const group = screen.getByRole('group', { name: 'Kumpulkan File' });
+    fireEvent.change(screen.getByLabelText('Pilih file untuk dikumpulkan'), { target: { files: [makeFile('besar.zip', 11 * 1024 * 1024)] } });
+    expect(within(group).getByRole('alert')).toHaveTextContent('besar.zip melebihi batas 10 MB per file.');
 });

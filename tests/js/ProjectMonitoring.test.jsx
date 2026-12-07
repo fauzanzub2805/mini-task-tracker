@@ -2,8 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MONITORING_POLL_MS, ProjectMonitoring } from '../../resources/js/pages/dashboard/ProjectMonitoring.jsx';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); setLocale('en'); });
 
 const statuses = ['todo', 'in_progress', 'finish_dev', 'testing', 'done'];
 const project = { id: 1, name: 'Dummy project' };
@@ -134,19 +135,19 @@ it('shows a loading state until the authorized data resolves', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(resolve => { resolveSnapshot = resolve; })));
 
     render(<ProjectMonitoring userId={1} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Memuat project dan task');
-    expect(screen.queryByRole('link', { name: /Buka Projects/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading projects and tasks');
+    expect(screen.queryByRole('link', { name: /Open Projects/ })).not.toBeInTheDocument();
 
     resolveSnapshot({ ok: true, status: 200, json: async () => snapshot([]) });
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
-    expect(screen.getByRole('link', { name: 'Buka Projects' })).toHaveAttribute('href', '/projects');
+    expect(screen.getByRole('link', { name: 'Open Projects' })).toHaveAttribute('href', '/projects');
 });
 
 it('shows an empty state and zero statistics when the user has no tasks', async () => {
     vi.stubGlobal('fetch', vi.fn(() => json(snapshot([]))));
 
     render(<ProjectMonitoring userId={1} />);
-    expect(await screen.findByText(/Belum ada task/)).toBeInTheDocument();
+    expect(await screen.findByText(/No tasks yet/)).toBeInTheDocument();
 
     for (const status of ['Open Task', 'In Progress', 'Finish Dev', 'Testing', 'Finished']) {
         expect(statCount(status)).toBe('0');
@@ -160,20 +161,32 @@ it('retries after a failed request and replaces the error with real data', async
     vi.stubGlobal('fetch', fetch);
 
     render(<ProjectMonitoring userId={1} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Data monitoring belum dapat dimuat');
-    expect(screen.getByText(/Sinkronisasi terputus/)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Monitoring data could not be loaded');
+    expect(screen.getByText('Failed to synchronize data')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('link', { name: /After retry/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(statCount('Testing')).toBe('1');
-    expect(screen.getByText(/Tersinkron otomatis/)).toBeInTheDocument();
+    expect(screen.getByText('Data Synchronized')).toBeInTheDocument();
 });
 
 it('shows fetch errors instead of silently replacing real data with demo rows', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 401 })));
     render(<ProjectMonitoring userId={1} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sesi berakhir');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your session has ended');
     expect(screen.queryByText('Fiksasi Tim Google')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+});
+
+it('renders the progress table in Indonesian', async () => {
+    setLocale('id');
+    vi.stubGlobal('fetch', vi.fn(() => json(snapshot([]))));
+
+    render(<ProjectMonitoring userId={1} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Memuat project dan task');
+    expect(await screen.findByText(/Belum ada task/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Buka Projects' })).toHaveAttribute('href', '/projects');
+    expect(screen.getByText('Data tersinkron')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Penanggung Jawab' })).toBeInTheDocument();
 });

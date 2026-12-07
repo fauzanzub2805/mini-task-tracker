@@ -11,17 +11,22 @@
  * Laravel (HttpOnly) yang diatur oleh server.
  */
 
+import { translate } from '../../lib/i18n.js';
+
 export const LOGIN_ENDPOINT = '/auth/login';
 export const LOGOUT_ENDPOINT = '/auth/logout';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Terjemahan pesan bawaan Laravel (locale backend masih "en"). */
-const MESSAGE_TRANSLATIONS = {
-    'These credentials do not match our records.': 'Email atau kata sandi tidak cocok. Periksa kembali lalu coba lagi.',
-    'The email field is required.': 'Email wajib diisi.',
-    'The email field must be a valid email address.': 'Format email tidak valid.',
-    'The password field is required.': 'Kata sandi wajib diisi.',
+/**
+ * Pesan bawaan Laravel (locale backend masih "en") dipetakan ke kunci i18n;
+ * pesan server lain ditampilkan apa adanya.
+ */
+const MESSAGE_KEYS = {
+    'These credentials do not match our records.': 'login.errors.credentials',
+    'The email field is required.': 'login.errors.emailRequired',
+    'The email field must be a valid email address.': 'login.errors.emailInvalid',
+    'The password field is required.': 'login.errors.passwordRequired',
 };
 
 export function translateMessage(message) {
@@ -29,7 +34,7 @@ export function translateMessage(message) {
         return '';
     }
 
-    return MESSAGE_TRANSLATIONS[message] ?? message;
+    return Object.hasOwn(MESSAGE_KEYS, message) ? translate(MESSAGE_KEYS[message]) : message;
 }
 
 /** Validasi sisi klien. Mengembalikan objek error per field (kosong bila valid). */
@@ -38,13 +43,13 @@ export function validateCredentials({ email, password }) {
     const trimmedEmail = (email ?? '').trim();
 
     if (trimmedEmail === '') {
-        errors.email = 'Email wajib diisi.';
+        errors.email = translate('login.errors.emailRequired');
     } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-        errors.email = 'Format email tidak valid.';
+        errors.email = translate('login.errors.emailInvalid');
     }
 
     if ((password ?? '') === '') {
-        errors.password = 'Kata sandi wajib diisi.';
+        errors.password = translate('login.errors.passwordRequired');
     }
 
     return errors;
@@ -84,7 +89,7 @@ export function describeFailure(status, body = {}, retryAfterHeader = null) {
             fieldErrors,
             message: fieldErrors.email && Object.keys(fieldErrors).length === 1 && !fieldErrors.password
                 ? fieldErrors.email
-                : 'Periksa kembali data yang Anda masukkan.',
+                : translate('login.errors.checkInput'),
         };
     }
 
@@ -92,7 +97,7 @@ export function describeFailure(status, body = {}, retryAfterHeader = null) {
         return {
             kind: 'csrf',
             fieldErrors: {},
-            message: 'Sesi halaman sudah kedaluwarsa. Muat ulang halaman lalu coba masuk kembali.',
+            message: translate('login.errors.csrf'),
         };
     }
 
@@ -104,13 +109,13 @@ export function describeFailure(status, body = {}, retryAfterHeader = null) {
             kind: 'throttle',
             fieldErrors: {},
             retryAfter,
-            message: `Terlalu banyak percobaan masuk. Coba lagi dalam ${retryAfter} detik.`,
+            message: translate('login.errors.throttle', { count: retryAfter }),
         };
     }
 
     return {
         kind: 'server',
         fieldErrors: {},
-        message: 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.',
+        message: translate('login.errors.server'),
     };
 }

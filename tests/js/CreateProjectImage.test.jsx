@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ProjectsPage } from '../../resources/js/pages/projects/ProjectsPage.jsx';
 import { projectsApi } from '../../resources/js/pages/projects/projectsApi.js';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
 const originalCreate = URL.createObjectURL;
 const originalRevoke = URL.revokeObjectURL;
@@ -19,6 +20,7 @@ afterEach(() => {
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
     document.head.innerHTML = '';
+    setLocale('en');
 });
 
 async function openForm() {
@@ -58,10 +60,10 @@ it('rejects invalid types, files over 5 MB, and multiple files without creating 
     await openForm();
     for (const image of [file('large.jpg', 'image/jpeg', 5 * 1024 * 1024 + 1), file('x.gif', 'image/gif'), file('x.webp', 'image/webp'), file('x.svg', 'image/svg+xml'), file('x.txt', 'text/plain')]) {
         choose(image);
-        expect(screen.getByRole('alert')).toHaveTextContent('JPEG, JPG, atau PNG maksimal 5 MB');
+        expect(screen.getByRole('alert')).toHaveTextContent('JPEG, JPG, or PNG image up to 5 MB');
     }
     fireEvent.drop(screen.getByRole('button', { name: 'Choose Image' }), { dataTransfer: { files: [file(), file()] } });
-    expect(screen.getByRole('alert')).toHaveTextContent('Pilih satu gambar saja.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose only one image.');
     expect(URL.createObjectURL).not.toHaveBeenCalled();
     choose(file());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -113,4 +115,14 @@ it('posts multipart with CSRF and no manual content type, retaining JSON without
     expect(options.body.has('_method')).toBe(false);
     await projectsApi.create({ name: 'Without image', description: '' });
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ name: 'Without image', description: '' });
+});
+
+it('renders the create form and image errors in Indonesian', async () => {
+    setLocale('id');
+    render(<ProjectsPage user={{ id: 1, roles: ['manager'] }} initialPath="/projects" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buat Project Baru' }));
+    expect(screen.getByLabelText('Nama Project')).toBeInTheDocument();
+    expect(screen.getByText('Maks. 5 MB, hanya JPEG, JPG, PNG')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Gambar'), { target: { files: [file('a.png'), file('b.png')] } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Pilih satu gambar saja.');
 });

@@ -1,6 +1,7 @@
 import { StrictMode, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LoginApp } from './pages/login/LoginApp.jsx';
+import { setLocale, storedLocale } from './lib/i18n.js';
 import '../css/login.css';
 
 /**
@@ -23,6 +24,10 @@ function bootstrap() {
     } catch (error) {
         options = {};
     }
+
+    // Belum ada user: pakai bahasa terakhir yang dipilih di browser ini
+    // (disimpan dashboard), tanpa menulis ulang ke storage.
+    setLocale(storedLocale(), { persist: false });
 
     createRoot(el).render(createElement(StrictMode, null, createElement(LoginApp, { ...options, previewState: new URLSearchParams(window.location.search).get('preview') })));
 }

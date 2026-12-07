@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DashboardApp } from '../../resources/js/pages/dashboard/DashboardApp.jsx';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/'); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); setLocale('en'); window.history.replaceState({}, '', '/'); });
 
 const user = { id: 1, name: 'Dewi Lestari', roles: ['staff'] };
 const json = data => Promise.resolve({ ok: true, status: 200, json: async () => data });
@@ -40,10 +41,10 @@ it('initializes and updates Dashboard highlight from the URL hash', () => {
 it('renders idle dashboard with clearly labeled demo data and disabled AI', () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     render(<DashboardApp />);
-    expect(screen.getByRole('note')).toHaveTextContent('data contoh');
+    expect(screen.getByRole('note')).toHaveTextContent('sample data');
     expect(screen.getByRole('heading', { name: 'Welcome, Fulan!' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /AI Chatbot/ })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim ke AI belum tersedia' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sending to AI is not available yet' }));
     expect(fetch).not.toHaveBeenCalled();
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(6);
 });
@@ -89,7 +90,7 @@ it('uses authenticated name, role and initial instead of demo identity', () => {
 
 it('opens mobile navigation and closes it after section selection', () => {
     render(<DashboardApp />);
-    const toggle = screen.getByRole('button', { name: 'Buka/tutup navigasi' });
+    const toggle = screen.getByRole('button', { name: 'Open/close navigation' });
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('link', { name: 'AI Chatbot' }));
@@ -117,5 +118,31 @@ it('shows a single Message item in the sidebar (Profile lives in the header menu
 it('shows the polled chat unread count on the header chat link', async () => {
     vi.stubGlobal('fetch', vi.fn(() => json({ data: [], unread_count: 3 })));
     render(<DashboardApp user={user} page="messages" />);
-    expect(await screen.findByRole('link', { name: 'Chat, 3 belum dibaca' })).toHaveAttribute('href', '/profile/messages');
+    expect(await screen.findByRole('link', { name: /Chat.*3/ })).toHaveAttribute('href', '/profile/messages');
+});
+
+it('links Settings in the sidebar for signed-in users and renders the Settings page', () => {
+    vi.stubGlobal('fetch', vi.fn(() => json({ data: [], unread_count: 0 })));
+    window.history.replaceState({}, '', '/settings');
+    render(<DashboardApp user={{ ...user, settings: { locale: 'en', email_notifications: true, whatsapp_notifications: false, whatsapp_number: null } }} page="settings" />);
+    const sidebar = screen.getByRole('complementary', { hidden: true });
+    expect(within(sidebar).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('heading', { name: 'Settings', level: 1 })).toBeInTheDocument();
+    expect(document.title).toBe('Settings · Rekayasa Task Tracker');
+});
+
+it('keeps Settings disabled in the preview', () => {
+    render(<DashboardApp />);
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeDisabled();
+});
+
+it('renders the sidebar and header in Indonesian when the locale is id', () => {
+    setLocale('id');
+    vi.stubGlobal('fetch', vi.fn(() => json({ data: [], unread_count: 0 })));
+    render(<DashboardApp user={user} page="profile" />);
+    const sidebar = screen.getByRole('complementary', { hidden: true });
+    expect(within(sidebar).getByRole('link', { name: 'Pengaturan' })).toHaveAttribute('href', '/settings');
+    expect(within(sidebar).getByRole('link', { name: 'Pesan' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Profil', level: 1 })).toBeInTheDocument();
+    expect(screen.getAllByText('Staf').length).toBeGreaterThan(0);
 });

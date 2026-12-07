@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MessagePage } from '../../resources/js/pages/profile/MessagePage.jsx';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
 const me = { id: 1, name: 'Dewi Lestari', roles: ['staff'] };
 
@@ -45,6 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    setLocale('en');
     vi.unstubAllGlobals();
     document.head.innerHTML = '';
 });
@@ -85,12 +87,12 @@ it('renders the authenticated name, real conversations and green/red indicators'
 
     expect(await screen.findByText('Henry Dholi')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Dewi Lestari' })).toBeVisible();
-    expect(screen.getByRole('img', { name: 'Pesan masuk belum dibaca' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Pesan masuk sudah dibaca, belum dibalas' })).toBeInTheDocument();
-    expect(screen.getByLabelText('1 pesan belum dibaca')).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Unread incoming message' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Incoming message read, not replied yet' })).toBeInTheDocument();
+    expect(screen.getByLabelText('1 unread message')).toBeVisible();
     expect(screen.getByText('Budi').closest('.message-conversation').querySelector('.message-status-dot')).toBeNull();
     expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'same-origin' });
-    expect(screen.getByText(/maksimal 100 pesan terbaru/)).toBeVisible();
+    expect(screen.getByText(/up to the 100 most recent messages/)).toBeVisible();
 });
 
 it('loads the thread, renders bubbles and timestamps, then marks the conversation read up to the highest loaded id', async () => {
@@ -156,17 +158,17 @@ it('searches user names and message bodies and lets you start a new conversation
     render(<MessagePage user={me} />);
     await screen.findByText('Henry Dholi');
 
-    fireEvent.change(screen.getByLabelText('Cari nama pengguna atau isi pesan'), { target: { value: 'ha' } });
+    fireEvent.change(screen.getByLabelText('Search user names or message text'), { target: { value: 'ha' } });
 
     expect(await screen.findByRole('button', { name: /Hana/ })).toBeVisible();
-    expect(screen.getByText('Pengguna lain')).toBeVisible();
+    expect(screen.getByText('Other users')).toBeVisible();
     await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/messaging/conversations?q=ha')).toBe(true));
     await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/messaging/users?q=ha')).toBe(true));
 
     fireEvent.click(screen.getByRole('button', { name: /Hana/ }));
     expect(screen.getByRole('heading', { name: 'Hana' })).toBeVisible();
-    expect(await screen.findByText('Belum ada pesan. Kirim pesan pertama Anda.')).toBeVisible();
-    expect(screen.getByRole('textbox', { name: 'Tulis pesan' })).toBeVisible();
+    expect(await screen.findByText('No messages yet. Send your first message.')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Write a message' })).toBeVisible();
 });
 
 it('lists real accounts from the user directory on an empty query', async () => {
@@ -182,10 +184,10 @@ it('lists real accounts from the user directory on an empty query', async () => 
     render(<MessagePage user={me} />);
 
     // Tanpa mengetik pencarian, akun yang ada di database langsung terlihat.
-    expect(await screen.findByRole('heading', { name: 'Mulai percakapan' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Start a conversation' })).toBeVisible();
     expect(await screen.findByRole('button', { name: /Henry Dholi/ })).toBeVisible();
     expect(screen.getByRole('button', { name: /Rina Marlina/ })).toBeVisible();
-    expect(screen.getByText('Belum ada percakapan. Pilih pengguna di bawah untuk memulai.')).toBeVisible();
+    expect(screen.getByText('No conversations yet. Pick a user below to get started.')).toBeVisible();
     expect(fetch.mock.calls.some(([url]) => url === '/messaging/users?q=')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: /Henry Dholi/ }));
@@ -208,8 +210,8 @@ it('shows a loading state and a retry when the user directory fails', async () =
 
     render(<MessagePage user={me} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Gagal memuat daftar pengguna.');
-    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load the user list.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('button', { name: /Henry Dholi/ })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -240,27 +242,27 @@ it('sends to two different accounts and keeps a separate draft per recipient', a
     render(<MessagePage user={me} />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Henry Dholi/ }));
-    const henryComposer = await screen.findByRole('textbox', { name: 'Tulis pesan' });
+    const henryComposer = await screen.findByRole('textbox', { name: 'Write a message' });
     fireEvent.change(henryComposer, { target: { value: 'Halo Henry, ini draf saya' } });
 
     // Pindah ke akun lain: draf Henry tersimpan, draf Rina masih kosong.
     fireEvent.click(screen.getByRole('button', { name: /Rina Marlina/ }));
     expect(screen.getByRole('heading', { name: 'Rina Marlina' })).toBeVisible();
-    const rinaComposer = await screen.findByRole('textbox', { name: 'Tulis pesan' });
+    const rinaComposer = await screen.findByRole('textbox', { name: 'Write a message' });
     expect(rinaComposer).toHaveValue('');
 
     fireEvent.change(rinaComposer, { target: { value: 'Halo Rina' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
     await waitFor(() => expect(sent).toEqual([{ userId: 3, body: 'Halo Rina' }]));
     expect(await screen.findByText('Halo Rina', { selector: '.message-body' })).toBeVisible();
 
     // Kembali ke Henry: draf lamanya masih utuh dan terkirim ke penerima yang benar.
     fireEvent.click(screen.getByRole('button', { name: /Henry Dholi/ }));
-    const backToHenry = await screen.findByRole('textbox', { name: 'Tulis pesan' });
+    const backToHenry = await screen.findByRole('textbox', { name: 'Write a message' });
     expect(backToHenry).toHaveValue('Halo Henry, ini draf saya');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toEqual({ userId: 2, body: 'Halo Henry, ini draf saya' });
@@ -281,11 +283,11 @@ it('sends the typed message to the selected recipient and clears the draft', asy
 
     render(<MessagePage user={me} />);
     fireEvent.click(await screen.findByRole('button', { name: /Henry Dholi/ }));
-    const composer = await screen.findByRole('textbox', { name: 'Tulis pesan' });
+    const composer = await screen.findByRole('textbox', { name: 'Write a message' });
 
     fireEvent.change(composer, { target: { value: 'Siap, terima kasih' } });
-    expect(screen.getByRole('button', { name: 'Kirim pesan' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan' }));
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
     await waitFor(() => {
         const call = fetch.mock.calls.find(([url, options]) => url === '/messaging/users/2/messages' && options.method === 'POST');
@@ -324,14 +326,14 @@ it('uploads an allowed attachment and rejects a disallowed extension before send
 
     render(<MessagePage user={me} />);
     fireEvent.click(await screen.findByRole('button', { name: /Henry Dholi/ }));
-    const input = await screen.findByLabelText('Lampirkan file');
+    const input = await screen.findByLabelText('Attach file');
 
     const file = new File([new Uint8Array(2048)], 'laporan.pdf', { type: 'application/pdf' });
     fireEvent.change(input, { target: { files: [file] } });
     expect(await screen.findByText(/laporan\.pdf/)).toBeVisible();
     expect(within(screen.getByText(/laporan\.pdf/).closest('.message-pending-file')).getByText(/2 KB/)).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
     await waitFor(() => {
         const call = fetch.mock.calls.find(([url, options]) => url === '/messaging/users/2/messages' && options.method === 'POST');
@@ -343,7 +345,7 @@ it('uploads an allowed attachment and rejects a disallowed extension before send
 
     const blocked = new File(['<svg/>'], 'gambar.svg', { type: 'image/svg+xml' });
     fireEvent.change(input, { target: { files: [blocked] } });
-    expect(await screen.findByText(/Jenis file \.svg tidak diizinkan/)).toBeVisible();
+    expect(await screen.findByText(/File type \.svg isn’t allowed/)).toBeVisible();
     await waitFor(() => {
         const posts = fetch.mock.calls.filter(([url, options]) => url === '/messaging/users/2/messages' && options.method === 'POST');
         expect(posts).toHaveLength(1);
@@ -368,9 +370,9 @@ it('deletes only own messages through the API', async () => {
     fireEvent.click(await screen.findByRole('button', { name: /Henry Dholi/ }));
 
     expect(await screen.findByText('Pesan saya')).toBeVisible();
-    expect(screen.getAllByRole('button', { name: /Hapus pesan/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Delete message/ })).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hapus pesan: Pesan saya' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete message: Pesan saya' }));
 
     await waitFor(() => {
         const call = fetch.mock.calls.find(([url]) => url === '/messaging/messages/11');
@@ -394,10 +396,10 @@ it('keeps the draft when sending fails and surfaces validation errors', async ()
 
     render(<MessagePage user={me} />);
     fireEvent.click(await screen.findByRole('button', { name: /Henry Dholi/ }));
-    const composer = await screen.findByRole('textbox', { name: 'Tulis pesan' });
+    const composer = await screen.findByRole('textbox', { name: 'Write a message' });
 
     fireEvent.change(composer, { target: { value: 'Draft penting' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Pesan maksimal 4000 karakter.');
     expect(composer).toHaveValue('Draft penting');
@@ -411,8 +413,8 @@ it('offers a login link when the session expired', async () => {
     // Daftar percakapan dan direktori pengguna sama-sama memberi tahu sesi berakhir.
     const alerts = await screen.findAllByRole('alert');
     expect(alerts).toHaveLength(2);
-    alerts.forEach(alert => expect(alert).toHaveTextContent('Sesi Anda berakhir.'));
-    screen.getAllByRole('link', { name: 'Masuk kembali' })
+    alerts.forEach(alert => expect(alert).toHaveTextContent('Your session has ended.'));
+    screen.getAllByRole('link', { name: 'Sign in again' })
         .forEach(link => expect(link).toHaveAttribute('href', '/login'));
 });
 
@@ -446,9 +448,9 @@ it('ignores a delayed thread GET that resolves after a successful send', async (
     render(<MessagePage user={me} />);
     fireEvent.click(await screen.findByRole('button', { name: /Henry Dholi/ }));
 
-    const composer = await screen.findByRole('textbox', { name: 'Tulis pesan' });
+    const composer = await screen.findByRole('textbox', { name: 'Write a message' });
     fireEvent.change(composer, { target: { value: 'Pesan baru' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(await screen.findByText('Pesan baru', { selector: '.message-body' })).toBeVisible();
     expect(fetch.mock.calls.some(([url, options]) => url === '/messaging/users/2/messages' && options.method === 'POST')).toBe(true);
@@ -485,7 +487,7 @@ it('marks the conversation read automatically on open through the highest loaded
     fireEvent.click(await screen.findByRole('button', { name: /Henry Dholi/ }));
 
     await screen.findByText('Pesan keluar baru');
-    expect(screen.queryByRole('button', { name: 'Tandai percakapan dibaca' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark conversation as read' })).not.toBeInTheDocument();
 
     await waitFor(() => {
         const call = fetch.mock.calls.find(([url]) => url === '/messaging/users/2/read');
@@ -518,10 +520,10 @@ it('keeps text typed while a send is still in flight', async () => {
 
     render(<MessagePage user={me} />);
     fireEvent.click(await screen.findByRole('button', { name: /Henry Dholi/ }));
-    const composer = await screen.findByRole('textbox', { name: 'Tulis pesan' });
+    const composer = await screen.findByRole('textbox', { name: 'Write a message' });
 
     fireEvent.change(composer, { target: { value: 'Terkirim' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
     // Pengguna mulai mengetik pesan berikutnya selagi POST belum selesai.
     fireEvent.change(composer, { target: { value: 'Draft berikutnya' } });
@@ -532,5 +534,25 @@ it('keeps text typed while a send is still in flight', async () => {
     expect(composer).toHaveValue('Draft berikutnya');
 
     // Kirim pertama selesai, jadi isi composer bukan lagi snapshot awal.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Kirim pesan' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled());
+});
+
+it('renders the page, indicators and API errors in Indonesian when the locale is id', async () => {
+    setLocale('id');
+    stubFetch(url => {
+        if (url.startsWith('/messaging/conversations')) return json({ data: [conversation()], unread_count: 1 });
+        if (url === '/messaging/users?q=') return json({ message: '' }, 403);
+        return json({ data: [] });
+    });
+
+    render(<MessagePage user={me} />);
+
+    expect(await screen.findByText('Henry Dholi')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Pesan', level: 1 })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Pesan masuk belum dibaca' })).toBeInTheDocument();
+    expect(screen.getByLabelText('1 pesan belum dibaca')).toBeVisible();
+    expect(screen.getByPlaceholderText('Cari...')).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Gagal memuat daftar pengguna.');
+    expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeVisible();
+    expect(screen.getByText('Pilih percakapan')).toBeVisible();
 });

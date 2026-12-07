@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useI18n } from '../../lib/i18n.js';
 import '../../../css/logout.css';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -18,6 +19,7 @@ export function csrfToken() {
  * maupun menu akun pada header, sehingga perilakunya identik di kedua tempat.
  */
 export function LogoutDialog({ open, onClose, onLoggedOut }) {
+    const { t } = useI18n();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const dialog = useRef(null);
@@ -121,9 +123,7 @@ export function LogoutDialog({ open, onClose, onLoggedOut }) {
 
             if (!response.ok) {
                 setBusy(false);
-                setError(response.status === 419
-                    ? 'Sesi halaman sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.'
-                    : 'Logout gagal. Silakan coba lagi.');
+                setError(t(response.status === 419 ? 'board.logout.expired' : 'board.logout.failed'));
                 return;
             }
 
@@ -132,7 +132,7 @@ export function LogoutDialog({ open, onClose, onLoggedOut }) {
             redirect();
         } catch {
             setBusy(false);
-            setError('Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.');
+            setError(t('board.logout.offline'));
         }
     }
 
@@ -164,7 +164,7 @@ export function LogoutDialog({ open, onClose, onLoggedOut }) {
                 </svg>
             </span>
 
-            <h2 id="logout-dialog-title">You are about to Logout</h2>
+            <h2 id="logout-dialog-title">{t('board.logout.dialogTitle')}</h2>
 
             {error && <p className="logout-dialog-error" id="logout-dialog-error" role="alert">{error}</p>}
 
@@ -178,10 +178,10 @@ export function LogoutDialog({ open, onClose, onLoggedOut }) {
                         disabled={busy}
                         onClick={() => close()}
                     >
-                        Cancel
+                        {t('board.logout.cancel')}
                     </button>
                     <button type="submit" className="logout-button logout-button-confirm" disabled={busy}>
-                        {busy ? 'Logging out…' : 'Logout'}
+                        {busy ? t('board.logout.busy') : t('board.logout.confirm')}
                     </button>
                 </div>
             </form>
@@ -197,6 +197,7 @@ export function LogoutDialog({ open, onClose, onLoggedOut }) {
  * status sibuk dan kegagalan dapat ditampilkan sebelum diarahkan ke /login.
  */
 export function LogoutControl({ enabled = false, onLoggedOut, variant = 'sidebar', onDialogOpen }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
     const trigger = useRef(null);
     const wasOpen = useRef(false);
@@ -227,7 +228,7 @@ export function LogoutControl({ enabled = false, onLoggedOut, variant = 'sidebar
             role={variant === 'menu' ? 'menuitem' : undefined}
             aria-haspopup="dialog"
             aria-expanded={open}
-            title={enabled ? 'Logout dari akun ini' : 'Logout tidak tersedia dalam preview'}
+            title={t(enabled ? 'board.logout.titleEnabled' : 'board.logout.titleDisabled')}
             onClick={() => {
                 setOpen(true);
                 onDialogOpen?.();
@@ -238,7 +239,7 @@ export function LogoutControl({ enabled = false, onLoggedOut, variant = 'sidebar
                 <path d="M10 8l-4 4 4 4" />
                 <path d="M6 12h9" />
             </svg>
-            Logout
+            {t('board.logout.trigger')}
         </button>
 
         <LogoutDialog open={open} onClose={close} onLoggedOut={onLoggedOut} />

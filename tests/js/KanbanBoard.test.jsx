@@ -3,8 +3,9 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import { KanbanBoard } from '../../resources/js/pages/kanban/KanbanBoard.jsx';
 import { DashboardApp } from '../../resources/js/pages/dashboard/DashboardApp.jsx';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); setLocale('en'); });
 
 const projects = [
     { id: 1, name: 'Google Vendor' },
@@ -106,13 +107,13 @@ it('renders the five status columns in order with task counts', async () => {
     setup();
     await renderBoard();
 
-    const columns = screen.getAllByRole('region', { name: /task$/ });
+    const columns = screen.getAllByRole('region', { name: /tasks?$/ });
     expect(columns.map(column => within(column).getAllByRole('heading')[0].textContent)).toEqual([
         'Open Task', 'In Progress', 'Finish Dev', 'Testing', 'Finished',
     ]);
     expect(screen.getByRole('region', { name: 'Open Task, 1 task' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'In Progress, 1 task' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Finish Dev, 0 task' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Finish Dev, 0 tasks' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Testing, 1 task' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Finished, 1 task' })).toBeInTheDocument();
 });
@@ -121,7 +122,7 @@ it('shows the shared filter bar without Any Status', async () => {
     setup();
     await renderBoard();
 
-    const bar = screen.getByRole('group', { name: 'Filter task' });
+    const bar = screen.getByRole('group', { name: 'Task filters' });
     expect(within(bar).getAllByRole('button').map(button => button.textContent.replace('›', '').trim())).toEqual([
         'Assigned to me', 'Created by', 'All Projects', 'Any Priority', 'Assigned to',
     ]);
@@ -134,10 +135,10 @@ it('shows priority, comment count and the assignee avatar on each card', async (
 
     const card = screen.getByLabelText('Task Revisi Fitur');
     expect(within(card).getByText('High')).toBeInTheDocument();
-    expect(within(card).getByLabelText('2 komentar')).toBeInTheDocument();
+    expect(within(card).getByLabelText('2 comments')).toBeInTheDocument();
     // Avatar memakai inisial orang yang ditugaskan, bukan Project Manager pembuat task.
     expect(within(card).getByText('DA')).toBeInTheDocument();
-    expect(within(card).getByTitle('Ditugaskan ke Dewi Anggraini')).toBeInTheDocument();
+    expect(within(card).getByTitle('Assigned to Dewi Anggraini')).toBeInTheDocument();
     expect(within(card).queryByText('FF')).toBeNull();
 });
 
@@ -166,7 +167,7 @@ it('stacks assignee avatars and summarises the rest with +N', async () => {
     expect(within(card).getByText('DA')).toBeInTheDocument();
     expect(within(card).getByText('FF')).toBeInTheDocument();
     expect(within(card).getByText('+1')).toBeInTheDocument();
-    expect(within(card).getByTitle('Ditugaskan ke Dewi Anggraini, Fulan bin Fulan, Budi Santoso')).toBeInTheDocument();
+    expect(within(card).getByTitle('Assigned to Dewi Anggraini, Fulan bin Fulan, Budi Santoso')).toBeInTheDocument();
 });
 
 it('marks cards without an assignee instead of falling back to the creator', async () => {
@@ -177,7 +178,7 @@ it('marks cards without an assignee instead of falling back to the creator', asy
     await renderBoard('Task Tanpa Assignee');
 
     const card = screen.getByLabelText('Task Task Tanpa Assignee');
-    expect(within(card).getByTitle('Belum ditugaskan')).toBeInTheDocument();
+    expect(within(card).getByTitle('Unassigned')).toBeInTheDocument();
     expect(within(card).getByText('?')).toBeInTheDocument();
     // Inisial Project Manager (pembuat task) tidak lagi dipakai sebagai avatar.
     expect(within(card).queryByText('FF')).toBeNull();
@@ -201,8 +202,8 @@ it('moves a card to another status when dropped and saves it', async () => {
 
     const inProgress = screen.getByRole('region', { name: /^In Progress/ });
     await waitFor(() => expect(within(inProgress).getByLabelText('Task Revisi Fitur')).toBeInTheDocument());
-    expect(screen.getByRole('region', { name: 'Open Task, 0 task' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'In Progress, 2 task' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Open Task, 0 tasks' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'In Progress, 2 tasks' })).toBeInTheDocument();
 });
 
 it('filters cards by priority through the shared bar', async () => {    setup();
@@ -213,7 +214,7 @@ it('filters cards by priority through the shared bar', async () => {    setup();
 
     expect(screen.queryByLabelText('Task Revisi Fitur')).toBeNull();
     expect(screen.getByLabelText('Task Sinkronisasi Data')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Open Task, 0 task' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Open Task, 0 tasks' })).toBeInTheDocument();
 });
 
 it('opens the task detail page (Task Info) when a card is clicked', async () => {
@@ -227,4 +228,16 @@ it('opens the task detail page (Task Info) when a card is clicked', async () => 
     expect(await screen.findByRole('tab', { name: 'Task Info' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/projects/1/tasks/11');
     expect(window.location.search).toBe('');
+});
+
+it('renders the board in Indonesian', async () => {
+    setLocale('id');
+    setup();
+    await renderBoard();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Kanban Board : Pemantauan Status Task' })).toBeInTheDocument();
+    const card = screen.getByLabelText('Task Revisi Fitur');
+    expect(within(card).getByLabelText('2 komentar')).toBeInTheDocument();
+    expect(within(card).getByTitle('Ditugaskan ke Dewi Anggraini')).toBeInTheDocument();
+    expect(screen.getAllByText('Belum ada task.').length).toBeGreaterThan(0);
 });

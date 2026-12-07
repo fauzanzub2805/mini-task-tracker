@@ -2,8 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ProjectsPage } from '../../resources/js/pages/projects/ProjectsPage.jsx';
+import { DEFAULT_TASK_FILTERS, TaskFilters } from '../../resources/js/pages/projects/TaskFilters.jsx';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); setLocale('en'); });
 
 const staff = { id: 2, name: 'Dewi Anggraini', roles: ['staff'] };
 
@@ -99,8 +101,8 @@ it('shows the task filter bar in Figma order on the My Tasks page', async () => 
     setup();
     await openMyTasks();
 
-    expect(screen.getByRole('group', { name: 'Filter task' })).toBeInTheDocument();
-    const bar = screen.getByRole('group', { name: 'Filter task' });
+    expect(screen.getByRole('group', { name: 'Task filters' })).toBeInTheDocument();
+    const bar = screen.getByRole('group', { name: 'Task filters' });
     expect(within(bar).getAllByRole('button').map(button => button.textContent.replace('›', '').trim())).toEqual([
         'Assigned to me', 'Created by', 'All Projects', 'Any Priority', 'Any Status', 'Assigned to',
     ]);
@@ -230,5 +232,20 @@ it('sends old ?view=mytask links to the Task Info page', async () => {
 
     await screen.findByRole('heading', { name: 'Fiksasi Tim', level: 1 });
     expect(await screen.findByRole('tab', { name: 'Task Info' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Filter task' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Task filters' })).toBeNull();
+});
+
+it('renders the filter bar in Indonesian when the locale is id', () => {
+    setLocale('id');
+    render(<TaskFilters filters={DEFAULT_TASK_FILTERS} onChange={vi.fn()} projects={projects} priorities={priorities} users={users} />);
+
+    const bar = screen.getByRole('group', { name: 'Filter task' });
+    expect(within(bar).getAllByRole('button').map(button => button.textContent.replace('›', '').trim())).toEqual([
+        'Ditugaskan ke saya', 'Dibuat oleh', 'Semua Project', 'Semua Prioritas', 'Semua Status', 'Ditugaskan ke',
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ditugaskan ke' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ditugaskan ke' });
+    fireEvent.change(within(dialog).getByLabelText('Cari assignee'), { target: { value: 'zzz' } });
+    expect(within(dialog).getByText('Nama tidak ditemukan.')).toBeInTheDocument();
 });

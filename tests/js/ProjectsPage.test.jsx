@@ -2,9 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ProjectsPage } from '../../resources/js/pages/projects/ProjectsPage.jsx';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
 afterEach(() => {
     cleanup();
+    setLocale('en');
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: originalObjectUrls.create });
@@ -173,7 +175,7 @@ it('renders project cards, filters by search, sorts, and opens the create form',
     expect(screen.getByText('Ai for PT.Bukaka')).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a project' }), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Urutkan project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sort projects' }));
     fireEvent.click(screen.getByRole('option', { name: /Alphabet \(A-Z\)/ }));
     expect(screen.getAllByRole('heading', { level: 2 }).map(node => node.textContent)[0]).toBe('Ai for PT.Bukaka');
 
@@ -213,7 +215,7 @@ it('uses a functional calendar and saves the edited task', async () => {
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveTextContent('→');
     expect(await screen.findByText('September 2026')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bulan berikutnya' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
     expect(screen.getByText('October 2026')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('gridcell', { name: '5 October 2026' }));
 
@@ -260,7 +262,7 @@ it('rejects files above 10 MB and uploads multiple accepted files', async () => 
     const big = new File(['big'], 'big.pdf', { type: 'application/pdf' });
     Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
     fireEvent.change(input, { target: { files: [big] } });
-    expect(screen.getByRole('alert')).toHaveTextContent('melebihi batas 10 MB per file');
+    expect(screen.getByRole('alert')).toHaveTextContent('exceeds the 10 MB limit per file');
 
     fireEvent.change(input, { target: { files: [new File(['a'], 'satu.png'), new File(['b'], 'dua.pdf')] } });
     expect(screen.getByText('satu.png, dua.pdf')).toBeInTheDocument();
@@ -293,14 +295,14 @@ it('only lets a project manager add assignees', async () => {
     await screen.findByDisplayValue('Fiksasi Tim Google');
     fireEvent.click(screen.getByRole('button', { name: /Dewi Anggraini/ }));
     expect(screen.getByText(/Add more staff for the task in this project/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Tambahkan Eka Prasetyo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Eka Prasetyo' })).toBeInTheDocument();
     unmount();
 
     render(<ProjectsPage user={staff} path="/projects/1/tasks/11" />);
     await screen.findByDisplayValue('Fiksasi Tim Google');
     fireEvent.click(screen.getByRole('button', { name: /Dewi Anggraini/ }));
-    expect(screen.getByText('Hanya Project Manager yang dapat mengubah assignee task ini.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Tambahkan / })).toBeNull();
+    expect(screen.getByText("Only the Project Manager can change this task's assignees.")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add / })).toBeNull();
 });
 
 it('renders comments in their own tab and sends @mentions of project members', async () => {
@@ -317,15 +319,15 @@ it('renders comments in their own tab and sends @mentions of project members', a
     expect(bubble.querySelector('time')).toBeNull();
     expect(bubble.parentElement.querySelector('.projects-comment-meta time')).toBeInTheDocument();
 
-    const composer = screen.getByRole('textbox', { name: 'Tulis komentar' });
+    const composer = screen.getByRole('textbox', { name: 'Write a comment' });
     expect(composer).toHaveAttribute('rows', '1');
-    expect(composer.parentElement).toContainElement(screen.getByRole('button', { name: 'Tambah lampiran' }));
-    expect(composer.parentElement).not.toContainElement(screen.getByRole('button', { name: 'Kirim komentar' }));
+    expect(composer.parentElement).toContainElement(screen.getByRole('button', { name: 'Add attachment' }));
+    expect(composer.parentElement).not.toContainElement(screen.getByRole('button', { name: 'Send comment' }));
     fireEvent.change(composer, { target: { value: 'Halo @Ek' } });
     fireEvent.click(await screen.findByRole('option', { name: /Eka Prasetyo/ }));
     expect(composer).toHaveValue('Halo @Eka Prasetyo ');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim komentar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send comment' }));
     await waitFor(() => expect(state.lastComment).not.toBeNull());
     expect(state.lastComment).toEqual({ body: 'Halo @Eka Prasetyo', mention_ids: [3] });
 });
@@ -367,7 +369,7 @@ it('lets a project manager add an existing user to the project', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Member' }));
 
     await waitFor(() => expect(state.lastMember).toEqual({ user_id: 4, role_id: 2 }));
-    expect(await screen.findByText('Anggota ditambahkan ke project.')).toBeInTheDocument();
+    expect(await screen.findByText('Member added to the project.')).toBeInTheDocument();
 });
 
 it.each([manager, { id: 99, name: 'Admin', roles: ['admin'] }])('keeps the create-task assignee selector for $name', async (user) => {
@@ -398,7 +400,7 @@ it('hides the create-task assignee field when the user cannot manage the project
     fireEvent.click(screen.getByRole('button', { name: 'Add New Task' }));
     expect(screen.queryByLabelText('Assignee')).not.toBeInTheDocument();
     expect(screen.queryByText('Assignee')).not.toBeInTheDocument();
-    expect(screen.queryByText('Hanya Project Manager yang dapat mengatur assignee task.')).not.toBeInTheDocument();
+    expect(screen.queryByText("Only the Project Manager can change this task's assignees.")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Task dari staff' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add Task' }));
@@ -427,7 +429,7 @@ it('opens saved Task Info attachments as previews and keeps download separate', 
     expect(preview).toHaveAttribute('target', '_blank');
     expect(screen.getByAltText('Thumbnail cover.png')).toHaveAttribute('src', '/tasks/11/attachments/7/preview');
     expect(screen.getByRole('link', { name: 'Download cover.png' })).toHaveAttribute('href', '/tasks/11/attachments/7');
-    expect(screen.getByRole('button', { name: 'Hapus lampiran cover.png' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove attachment cover.png' })).toBeInTheDocument();
 });
 
 it('uses task detail labels while preserving Comments and Project Setting', async () => {
@@ -482,7 +484,7 @@ async function openComments() {
 }
 
 function openFileMenu(name = 'Upload Files') {
-    fireEvent.click(screen.getByRole('button', { name: 'Tambah lampiran' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add attachment' }));
     fireEvent.click(screen.getByRole('menuitem', { name }));
 }
 
@@ -503,22 +505,22 @@ it('renders comment attachment links and image previews', async () => {
 
     await openComments();
 
-    const preview = screen.getByRole('link', { name: 'Pratinjau mockup.png' });
+    const preview = screen.getByRole('link', { name: 'Preview mockup.png' });
     expect(preview).toHaveAttribute('href', '/tasks/11/comments/3/attachments/7');
     expect(preview.querySelector('img')).toHaveAttribute('src', '/tasks/11/comments/3/attachments/7/preview');
 
     expect(screen.getByRole('link', { name: /^mockup\.png/ })).toHaveAttribute('href', '/tasks/11/comments/3/attachments/7');
     expect(screen.getByRole('link', { name: /^brief\.pdf/ })).toHaveAttribute('href', '/tasks/11/comments/3/attachments/8');
-    expect(screen.queryByRole('link', { name: 'Pratinjau brief.pdf' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Preview brief.pdf' })).toBeNull();
 });
 
 it('opens the attachment menu above the composer and closes it on Escape or outside click', async () => {
     setup();
     await openComments();
 
-    const trigger = screen.getByRole('button', { name: 'Tambah lampiran' });
+    const trigger = screen.getByRole('button', { name: 'Add attachment' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('menu', { name: 'Lampiran komentar' })).toBeNull();
+    expect(screen.queryByRole('menu', { name: 'Comment attachments' })).toBeNull();
 
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -526,12 +528,12 @@ it('opens the attachment menu above the composer and closes it on Escape or outs
     expect(screen.getByRole('menuitem', { name: 'Add Image' })).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('menu', { name: 'Lampiran komentar' })).toBeNull();
+    expect(screen.queryByRole('menu', { name: 'Comment attachments' })).toBeNull();
 
     fireEvent.click(trigger);
-    expect(screen.getByRole('menu', { name: 'Lampiran komentar' })).toBeInTheDocument();
+    expect(screen.getByRole('menu', { name: 'Comment attachments' })).toBeInTheDocument();
     fireEvent.mouseDown(document.body);
-    expect(screen.queryByRole('menu', { name: 'Lampiran komentar' })).toBeNull();
+    expect(screen.queryByRole('menu', { name: 'Comment attachments' })).toBeNull();
 });
 
 it('submits a file-only comment as multipart data without forcing Content-Type', async () => {
@@ -539,14 +541,14 @@ it('submits a file-only comment as multipart data without forcing Content-Type',
     await openComments();
 
     openFileMenu();
-    fireEvent.change(screen.getByLabelText('Pilih berkas lampiran'), {
+    fireEvent.change(screen.getByLabelText('Choose attachment files'), {
         target: { files: [makeFile('brief.pdf', 2048, 'application/pdf')] },
     });
 
     expect(document.querySelector('.projects-composer-pending')).toHaveTextContent(/brief\.pdf/);
-    expect(screen.getByRole('button', { name: 'Kirim komentar' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Send comment' })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim komentar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send comment' }));
     await waitFor(() => expect(state.lastComment).not.toBeNull());
     expect(state.lastComment).toEqual({ body: '', mention_ids: [], files: ['brief.pdf'] });
     expect(state.lastCommentContentType).toBeFalsy();
@@ -557,16 +559,16 @@ it('sends multiple images together with mentions as multipart', async () => {
     const { state } = setup();
     await openComments();
 
-    const composer = screen.getByRole('textbox', { name: 'Tulis komentar' });
+    const composer = screen.getByRole('textbox', { name: 'Write a comment' });
     fireEvent.change(composer, { target: { value: 'Halo @Ek' } });
     fireEvent.click(await screen.findByRole('option', { name: /Eka Prasetyo/ }));
 
     openFileMenu('Add Image');
-    fireEvent.change(screen.getByLabelText('Pilih gambar lampiran'), {
+    fireEvent.change(screen.getByLabelText('Choose attachment images'), {
         target: { files: [makeFile('shot.png', 1024, 'image/png'), makeFile('logo.webp', 1536, 'image/webp')] },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim komentar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send comment' }));
     await waitFor(() => expect(state.lastComment).not.toBeNull());
     expect(state.lastComment).toEqual({
         body: 'Halo @Eka Prasetyo',
@@ -581,11 +583,11 @@ it('rejects attachments larger than 10 MB and keeps the accepted ones', async ()
     await openComments();
 
     openFileMenu();
-    fireEvent.change(screen.getByLabelText('Pilih berkas lampiran'), {
+    fireEvent.change(screen.getByLabelText('Choose attachment files'), {
         target: { files: [makeFile('huge.zip', 10 * 1024 * 1024 + 1, 'application/zip'), makeFile('ok.txt', 12, 'text/plain')] },
     });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('huge.zip melebihi batas 10 MB per file.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('huge.zip exceeds the 10 MB limit per file.');
     const chips = document.querySelector('.projects-composer-pending');
     expect(chips).toHaveTextContent(/ok\.txt/);
     expect(chips).not.toHaveTextContent(/huge\.zip/);
@@ -597,17 +599,17 @@ it('previews raster attachments and revokes their object URL when removed', asyn
     await openComments();
 
     openFileMenu('Add Image');
-    fireEvent.change(screen.getByLabelText('Pilih gambar lampiran'), {
+    fireEvent.change(screen.getByLabelText('Choose attachment images'), {
         target: { files: [makeFile('shot.png', 1024, 'image/png')] },
     });
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(document.querySelector('.projects-composer-thumb')).toHaveAttribute('src', 'blob:preview');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hapus shot.png' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove shot.png' }));
     expect(revoke).toHaveBeenCalledWith('blob:preview');
     expect(document.querySelector('.projects-composer-pending')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Kirim komentar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send comment' })).toBeDisabled();
 });
 
 it('keeps sending state from changing pending attachments', async () => {
@@ -621,16 +623,35 @@ it('keeps sending state from changing pending attachments', async () => {
     await openComments();
 
     openFileMenu();
-    fireEvent.change(screen.getByLabelText('Pilih berkas lampiran'), {
+    fireEvent.change(screen.getByLabelText('Choose attachment files'), {
         target: { files: [makeFile('brief.pdf', 2048, 'application/pdf')] },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim komentar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send comment' }));
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Kirim komentar' })).toBeDisabled());
-    expect(screen.getByRole('button', { name: 'Tambah lampiran' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Hapus brief.pdf' })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send comment' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Add attachment' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove brief.pdf' })).toBeDisabled();
 
     release();
     await waitFor(() => expect(state.lastComment).not.toBeNull());
-    expect(screen.getByRole('button', { name: 'Tambah lampiran' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add attachment' })).toBeEnabled();
+});
+
+it('renders the project list and detail in Indonesian', async () => {
+    setup();
+    setLocale('id');
+    render(<ProjectsPage user={manager} path="/projects" />);
+    expect(await screen.findByText('Google Vendor')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Cari project' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buat Project Baru' })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: 'Sisipkan Gambar' }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Urutkan project' }));
+    expect(screen.getByRole('option', { name: /Abjad \(A-Z\)/ })).toBeInTheDocument();
+    cleanup();
+
+    render(<ProjectsPage user={manager} path="/projects/1" />);
+    expect(await screen.findByRole('tab', { name: 'Info Project' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tambah Task Baru' })).toBeInTheDocument();
+    expect(screen.getAllByText('Sedang Dikerjakan').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Tinggi').length).toBeGreaterThan(0);
 });

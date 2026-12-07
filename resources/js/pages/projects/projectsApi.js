@@ -5,18 +5,27 @@
 // dilayani oleh Blade untuk request text/html; modul ini selalu meminta JSON
 // lewat header `Accept: application/json`.
 
+import { getIntlLocale, getLocale, translate } from '../../lib/i18n.js';
+
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_PROJECT_IMAGE_BYTES = 5 * 1024 * 1024;
 export const PROJECT_IMAGE_TYPES = ['image/jpeg', 'image/png'];
 
 // Referensi STATUS/Screenshot 2026-10-26 at 09.36.05.png
-export const STATUS_OPTIONS = [
-    { value: 'todo', label: 'Open Task' },
-    { value: 'in_progress', label: 'In Progress' },
-    { value: 'finish_dev', label: 'Finish Dev' },
-    { value: 'testing', label: 'Testing' },
-    { value: 'done', label: 'Finished' },
+// `name` adalah label Inggris tetap (dipakai untuk kelas CSS dan mencocokkan
+// status lama berbentuk label); `label` diterjemahkan saat diakses.
+const STATUS_NAMES = [
+    ['todo', 'Open Task'],
+    ['in_progress', 'In Progress'],
+    ['finish_dev', 'Finish Dev'],
+    ['testing', 'Testing'],
+    ['done', 'Finished'],
 ];
+export const STATUS_OPTIONS = STATUS_NAMES.map(([value, name]) => ({
+    value,
+    name,
+    get label() { return translate(`projects.status.${value}`); },
+}));
 
 // Referensi PRIORITY/Screenshot 2026-10-26 at 09.37.08.png
 // Urgent ditambahkan backend belakangan; fallback ini menjaga warna tetap
@@ -46,8 +55,8 @@ export class ApiError extends Error {
 }
 
 function messageFor(data, status) {
-    if (status === 401 || status === 419) return 'Sesi Anda berakhir. Silakan masuk kembali.';
-    if (status === 403) return 'Anda tidak memiliki akses untuk aksi ini.';
+    if (status === 401 || status === 419) return translate('projects.error.sessionExpired');
+    if (status === 403) return translate('projects.error.forbidden');
 
     const errors = data?.errors;
     if (errors && typeof errors === 'object') {
@@ -56,10 +65,10 @@ function messageFor(data, status) {
     }
 
     if (typeof data?.message === 'string' && data.message.trim() !== '') return data.message;
-    if (status === 404) return 'Data tidak ditemukan.';
-    if (status === 422) return 'Data tidak valid.';
+    if (status === 404) return translate('projects.error.notFound');
+    if (status === 422) return translate('projects.error.invalid');
 
-    return 'Terjadi kesalahan. Coba lagi.';
+    return translate('projects.error.generic');
 }
 
 async function request(path, { method = 'GET', body, signal } = {}) {
@@ -163,14 +172,20 @@ export const projectsApi = {
     deleteAttachment: (taskId, attachmentId, options) => request(`/tasks/${taskId}/attachments/${attachmentId}`, { ...options, method: 'DELETE' }),
 };
 
-export function statusLabel(status) {
-    if (!status) return '';
+function findStatus(status) {
     const key = String(status).toLowerCase();
-    return STATUS_OPTIONS.find(option => option.value === key || option.label.toLowerCase() === key)?.label ?? status;
+    return STATUS_OPTIONS.find(option => option.value === key || option.name.toLowerCase() === key);
 }
 
+export function statusLabel(status) {
+    if (!status) return '';
+    return findStatus(status)?.label ?? status;
+}
+
+/** Kelas CSS selalu dari nama Inggris agar tidak berubah mengikuti bahasa. */
 export function statusClass(status) {
-    return statusLabel(status).toLowerCase().replaceAll(' ', '-');
+    if (!status) return '';
+    return String(findStatus(status)?.name ?? status).toLowerCase().replaceAll(' ', '-');
 }
 
 export function priorityKey(priority) {
@@ -178,9 +193,13 @@ export function priorityKey(priority) {
     return String(name ?? '').toLowerCase();
 }
 
+const PRIORITY_KEYS = ['low', 'medium', 'high', 'urgent'];
+
 export function priorityLabel(priority) {
     const key = priorityKey(priority);
-    return key ? key.charAt(0).toLocaleUpperCase('id-ID') + key.slice(1) : '—';
+    if (!key) return '—';
+    if (PRIORITY_KEYS.includes(key)) return translate(`projects.priority.${key}`);
+    return key.charAt(0).toLocaleUpperCase(getIntlLocale()) + key.slice(1);
 }
 
 /** Menggabungkan prioritas dari API dengan Urgent agar empat opsi desain selalu ada. */
@@ -211,21 +230,32 @@ export function toISODate(date) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function formatDay(value) {
-    const date = parseISODate(value);
-    return date ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(date) : '';
+// Desain memakai urutan "18 September 2026"; bahasa Inggris memakai en-GB
+// supaya urutan hari-bulan-tahun tetap sama seperti desain.
+function dayLocale() {
+    return getLocale() === 'en' ? 'en-GB' : getIntlLocale();
 }
 
-/** "18 September 2026 at 09.17 AM" seperti desain komentar. */
+function formatLongDay(date) {
+    return new Intl.DateTimeFormat(dayLocale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+}
+
+export function formatDay(value) {
+    const date = parseISODate(value);
+    return date ? formatLongDay(date) : '';
+}
+
+/** "18 September 2026 at 09.17 AM" seperti desain komentar ("… pukul 09.17" untuk id). */
 export function formatCommentStamp(value) {
     const date = value ? new Date(value) : null;
     if (!date || Number.isNaN(date.getTime())) return '';
-    const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
-    const time = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+    const day = formatLongDay(date);
+    const english = getLocale() === 'en';
+    const time = new Intl.DateTimeFormat(english ? 'en-US' : getIntlLocale(), { hour: '2-digit', minute: '2-digit', hour12: english })
         .format(date)
         .replace(':', '.')
         .toUpperCase();
-    return `${day} at ${time}`;
+    return translate('projects.commentStamp', { day, time });
 }
 
 export function formatFileSize(bytes) {

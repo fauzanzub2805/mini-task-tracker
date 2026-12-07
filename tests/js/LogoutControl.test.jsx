@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LogoutControl } from '../../resources/js/pages/dashboard/LogoutControl.jsx';
 import { DashboardApp } from '../../resources/js/pages/dashboard/DashboardApp.jsx';
+import { setLocale } from '../../resources/js/lib/i18n.js';
 
 let tokenMeta;
 
@@ -17,6 +18,7 @@ afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
     tokenMeta?.remove();
+    setLocale('en');
 });
 
 function openDialog() {
@@ -29,7 +31,7 @@ it('renders Logout below Settings and disables it without an authenticated user'
     const trigger = screen.getByRole('button', { name: 'Logout' });
 
     expect(trigger).toBeDisabled();
-    expect(trigger).toHaveAttribute('title', 'Logout tidak tersedia dalam preview');
+    expect(trigger).toHaveAttribute('title', 'Logout is not available in preview');
 
     fireEvent.click(trigger);
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -40,7 +42,7 @@ it('does not render Logout in the sidebar; it is only reachable from the header 
     const sidebar = screen.getByRole('complementary', { hidden: true });
 
     expect(within(sidebar).queryByRole('button', { name: 'Logout' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Buka menu akun' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open account menu' })).toBeInTheDocument();
 });
 
 it('opens the exact confirmation dialog with Cancel focused and no subtitle', () => {
@@ -149,7 +151,7 @@ it('keeps the dialog open and shows a CSRF error when logout fails', async () =>
     const dialog = openDialog();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Logout' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Sesi halaman sudah kedaluwarsa');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('This page session has expired');
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Logout' })).toBeEnabled();
     expect(onLoggedOut).not.toHaveBeenCalled();
@@ -163,7 +165,20 @@ it('shows a network error and allows retry', async () => {
     const dialog = openDialog();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Logout' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Tidak dapat terhubung ke server');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Cannot reach the server');
     expect(within(dialog).getByRole('button', { name: 'Logout' })).toBeEnabled();
     expect(onLoggedOut).not.toHaveBeenCalled();
+});
+
+it('renders the confirmation dialog in Indonesian', async () => {
+    setLocale('id');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 419 }));
+    render(<LogoutControl enabled />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keluar' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Anda akan keluar dari akun' });
+    expect(within(dialog).getByRole('button', { name: 'Batal' })).toHaveFocus();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keluar' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Sesi halaman sudah kedaluwarsa');
 });

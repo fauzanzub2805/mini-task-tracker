@@ -5,6 +5,8 @@
 // komponen hanya perlu menampilkan `error.message` dan dapat membedakan
 // sesi kedaluwarsa (401/419) lewat `error.authExpired`.
 
+import { translate } from './i18n.js';
+
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 // Selaras dengan StoreDirectMessageRequest::ALLOWED_EXTENSIONS.
@@ -35,7 +37,7 @@ export class ApiError extends Error {
 
 function messageFor(data, status) {
     if (status === 401 || status === 419) {
-        return 'Sesi Anda berakhir. Silakan masuk kembali.';
+        return translate('messages.error.sessionExpired');
     }
 
     const errors = data?.errors;
@@ -48,11 +50,11 @@ function messageFor(data, status) {
         return data.message;
     }
 
-    if (status === 403) return 'Anda tidak memiliki akses ke pesan ini.';
-    if (status === 404) return 'Data tidak ditemukan.';
-    if (status === 422) return 'Data pesan tidak valid.';
+    if (status === 403) return translate('messages.error.forbidden');
+    if (status === 404) return translate('messages.error.notFound');
+    if (status === 422) return translate('messages.error.invalid');
 
-    return 'Terjadi kesalahan. Coba lagi.';
+    return translate('messages.error.generic');
 }
 
 async function request(path, { method = 'GET', body, signal } = {}) {

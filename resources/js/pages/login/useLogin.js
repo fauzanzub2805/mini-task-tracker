@@ -6,6 +6,7 @@ import {
     describeFailure,
     validateCredentials,
 } from './loginCore.js';
+import { translate, useI18n } from '../../lib/i18n.js';
 
 const DEFAULT_RETRY_AFTER = 60;
 
@@ -38,6 +39,7 @@ export function useLogin(options = {}) {
     const [errorKind, setErrorKind] = useState('');
     const [retryAfter, setRetryAfter] = useState(0);
     const [user, setUser] = useState(initialUser);
+    const { locale } = useI18n();
     const submitting = useRef(false);
     const logoutPending = useRef(false);
 
@@ -62,9 +64,9 @@ export function useLogin(options = {}) {
             setMessage('');
             setErrorKind('');
         } else {
-            setMessage(`Terlalu banyak percobaan masuk. Coba lagi dalam ${retryAfter} detik.`);
+            setMessage(translate('login.errors.throttle', { count: retryAfter }));
         }
-    }, [errorKind, retryAfter]);
+    }, [errorKind, retryAfter, locale]);
 
     const resetFeedback = () => {
         setErrors({});
@@ -86,7 +88,7 @@ export function useLogin(options = {}) {
         if (Object.keys(clientErrors).length > 0) {
             setErrors(clientErrors);
             setErrorKind('validation');
-            setMessage('Periksa kembali data yang Anda masukkan.');
+            setMessage(translate('login.errors.checkInput'));
             focusFirstError(clientErrors);
             return;
         }
@@ -134,7 +136,7 @@ export function useLogin(options = {}) {
             }
         } catch (error) {
             setErrorKind('network');
-            setMessage('Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.');
+            setMessage(translate('login.errors.network'));
         } finally {
             submitting.current = false;
             setLoading(false);

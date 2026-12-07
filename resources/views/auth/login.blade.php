@@ -1,6 +1,6 @@
 @extends('layouts.guest')
 
-@section('title', 'Masuk')
+@section('title', 'Sign in')
 
 @php
     // Data awal untuk React — dirender sekali sebagai JSON, tanpa UI di Blade.

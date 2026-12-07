@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { initials } from '../../lib/format.js';
+import { getIntlLocale, getLocale, useI18n } from '../../lib/i18n.js';
 import { FilterMenu, OptionList } from '../projects/TaskFilters.jsx';
 import { parseISODate, priorityKey, priorityLabel, projectsApi, statusLabel, STATUS_OPTIONS } from '../projects/projectsApi.js';
 
@@ -7,10 +8,11 @@ const DAY_MS = 86400000;
 // Lebar minimum linimasa agar chart tetap mengisi kartu pada rentang pendek.
 const MIN_TIMELINE_WIDTH = 1100;
 
+// Label skala diterjemahkan lewat kunci `board.gantt.scale.<key>` saat render.
 export const GANTT_SCALES = {
-    day: { label: 'Day', width: 34, before: 3, after: 8 },
-    week: { label: 'Week', width: 14, before: 7, after: 21 },
-    month: { label: 'Month', width: 5, before: 15, after: 50 },
+    day: { width: 34, before: 3, after: 8 },
+    week: { width: 14, before: 7, after: 21 },
+    month: { width: 5, before: 15, after: 50 },
 };
 
 // Warna bar task mengikuti status yang sama dengan kolom Kanban.
@@ -41,9 +43,23 @@ const numberOf = value => {
     return day ? dayNumber(day) : null;
 };
 
-const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' });
+// Tanggal sengaja berformat hari-bulan-tahun ("10 Dec 2026"), jadi bahasa
+// Inggris memakai en-GB; bahasa lain mengikuti locale Intl aktif.
+const dateLocale = locale => (locale === 'en' ? 'en-GB' : getIntlLocale(locale));
+const formatters = new Map();
+function formatter(locale, kind) {
+    const key = `${locale}:${kind}`;
+    if (!formatters.has(key)) {
+        const options = kind === 'month'
+            ? { month: 'long', year: 'numeric' }
+            : { day: 'numeric', month: kind, year: 'numeric' };
+        formatters.set(key, new Intl.DateTimeFormat(kind === 'month' ? getIntlLocale(locale) : dateLocale(locale), options));
+    }
+    return formatters.get(key);
+}
+const shortDate = (date, locale = getLocale()) => formatter(locale, 'short').format(date);
+const longDate = (date, locale = getLocale()) => formatter(locale, 'long').format(date);
+const monthName = (date, locale = getLocale()) => formatter(locale, 'month').format(date);
 
 // Deadline terdekat lebih dulu; baris tanpa deadline diletakkan paling bawah.
 function byDeadline(a, b) {
@@ -112,7 +128,7 @@ export function taskRows(tasks, today = new Date()) {
 }
 
 /** Rentang, lebar hari, dan garis bantu linimasa untuk kumpulan baris. */
-export function buildTimeline(rows, today = new Date(), scale = 'auto') {
+export function buildTimeline(rows, today = new Date(), scale = 'auto', locale = getLocale()) {
     const todayNumber = dayNumber(today);
     const numbers = rows.flatMap(row => [row.start, row.end]).filter(value => value !== null);
     let first = Math.min(todayNumber, ...numbers);
@@ -135,7 +151,7 @@ export function buildTimeline(rows, today = new Date(), scale = 'auto') {
         const monthKey = `${date.getFullYear()}-${date.getMonth()}`;
         const current = months[months.length - 1];
         if (current?.key === monthKey) current.days += 1;
-        else months.push({ key: monthKey, label: monthName.format(date), offset, days: 1 });
+        else months.push({ key: monthKey, label: monthName(date, locale), offset, days: 1 });
 
         const weekday = date.getDay();
         if (key === 'day') ticks.push({ offset, span: 1, label: date.getDate(), weekend: weekday === 0 || weekday === 6, today: number === todayNumber });
@@ -162,9 +178,9 @@ function writeView(view) {
     if (`${window.location.pathname}${window.location.search}` !== `/calendar${query}`) window.history.replaceState({}, '', `/calendar${query}`);
 }
 
-function rangeText(row) {
-    if (row.end === null) return 'belum ada deadline';
-    return `${longDate.format(dateOfDay(row.start))} sampai ${longDate.format(dateOfDay(row.end))}`;
+function rangeText(row, t, locale) {
+    if (row.end === null) return t('board.gantt.rangeNone');
+    return t('board.gantt.range', { start: longDate(dateOfDay(row.start), locale), end: longDate(dateOfDay(row.end), locale) });
 }
 
 // Sama seperti kartu Kanban: maksimal 2 avatar, sisanya diringkas jadi "+N".
@@ -183,6 +199,7 @@ function AssigneeAvatars({ names }) {
 }
 
 function GanttRow({ row, mode, timeline, onOpen }) {
+    const { t, locale } = useI18n();
     const { dayWidth, first, todayOffset } = timeline;
     const dated = row.end !== null;
     const left = ((row.start ?? first + todayOffset) - first) * dayWidth;
@@ -190,13 +207,18 @@ function GanttRow({ row, mode, timeline, onOpen }) {
     const percent = Math.round((row.progress ?? 0) * 100);
 
     const meta = mode === 'projects'
-        ? (row.total ? `${row.done}/${row.total} task selesai` : 'Belum ada task')
-        : [statusLabel(row.status), row.assignees.join(', ') || 'Unassigned'].filter(Boolean).join(' · ');
-    const label = mode === 'projects'
-        ? `Project ${row.name}, ${rangeText(row)}, ${row.total ? `${row.done} dari ${row.total} task selesai` : 'belum ada task'}${row.overdue ? ', melewati deadline' : ''}`
-        : `Task ${row.name}, ${rangeText(row)}, ${statusLabel(row.status)}${row.overdue ? ', melewati deadline' : ''}`;
+        ? (row.total ? t('board.gantt.doneMeta', { done: row.done, count: row.total }) : t('board.gantt.noTasks'))
+        : [statusLabel(row.status), row.assignees.join(', ') || t('board.gantt.unassigned')].filter(Boolean).join(' · ');
+    const label = [
+        mode === 'projects' ? t('board.gantt.projectRow', { name: row.name }) : t('board.gantt.taskRow', { name: row.name }),
+        rangeText(row, t, locale),
+        mode === 'projects'
+            ? (row.total ? t('board.gantt.doneLabel', { done: row.done, count: row.total }) : t('board.gantt.noTasksLower'))
+            : statusLabel(row.status),
+        row.overdue ? t('board.gantt.overdueLower') : null,
+    ].filter(Boolean).join(', ');
     const tooltip = dated
-        ? `${row.name}\n${shortDate.format(dateOfDay(row.start))} – ${shortDate.format(dateOfDay(row.end))}`
+        ? `${row.name}\n${shortDate(dateOfDay(row.start), locale)} – ${shortDate(dateOfDay(row.end), locale)}`
         : row.name;
 
     return <div className={`gantt-row gantt-tone-${row.tone}${row.overdue ? ' is-overdue' : ''}`} role="listitem">
@@ -218,13 +240,13 @@ function GanttRow({ row, mode, timeline, onOpen }) {
                     {row.progress !== null && <span className="gantt-bar-fill" style={{ width: `${percent}%` }} />}
                 </div>
                 <span className="gantt-bar-note" style={{ left: left + width }}>
-                    {shortDate.format(dateOfDay(row.end))}
+                    {shortDate(dateOfDay(row.end), locale)}
                     {row.progress !== null && row.total > 0 && ` · ${percent}%`}
                     {mode === 'tasks' && row.priority?.name && <span className={`projects-priority-pill priority-${priorityKey(row.priority)}`}>{priorityLabel(row.priority)}</span>}
-                    {row.overdue && <em className="gantt-overdue">Overdue</em>}
+                    {row.overdue && <em className="gantt-overdue">{t('board.gantt.overdue')}</em>}
                 </span>
             </>}
-            {!dated && <span className="gantt-undated" style={{ left }}>{mode === 'projects' ? 'Belum ada deadline' : 'Belum ada due date'}</span>}
+            {!dated && <span className="gantt-undated" style={{ left }}>{mode === 'projects' ? t('board.gantt.noDeadline') : t('board.gantt.noDueDate')}</span>}
         </div>
     </div>;
 }
@@ -235,6 +257,7 @@ function GanttRow({ row, mode, timeline, onOpen }) {
  * - Task Timeline: bar tiap task dari satu project sampai due date-nya.
  */
 export function GanttCalendar() {
+    const { t, locale } = useI18n();
     const [projects, setProjects] = useState([]);
     const [tasksByProject, setTasksByProject] = useState({});
     const [loading, setLoading] = useState(true);
@@ -313,7 +336,7 @@ export function GanttCalendar() {
         () => (mode === 'projects' ? projectList : taskRows(tasksByProject[activeProject?.id] ?? [], today)),
         [mode, projectList, tasksByProject, activeProject, today],
     );
-    const timeline = useMemo(() => buildTimeline(rows, today, scale), [rows, today, scale]);
+    const timeline = useMemo(() => buildTimeline(rows, today, scale, locale), [rows, today, scale, locale]);
 
     function change(next) {
         setView(next);
@@ -359,34 +382,36 @@ export function GanttCalendar() {
 
     const overdue = rows.filter(row => row.overdue).length;
     const undated = rows.filter(row => row.end === null).length;
-    const unit = mode === 'projects' ? 'project' : 'task';
     const summary = [
-        `${rows.length} ${unit}`,
-        overdue ? `${overdue} melewati deadline` : null,
-        undated ? `${undated} belum punya ${mode === 'projects' ? 'deadline' : 'due date'}` : null,
+        t(mode === 'projects' ? 'board.gantt.projectCount' : 'board.gantt.taskCount', { count: rows.length }),
+        overdue ? t('board.gantt.overdueCount', { count: overdue }) : null,
+        undated ? t(mode === 'projects' ? 'board.gantt.undatedProjects' : 'board.gantt.undatedTasks', { count: undated }) : null,
     ].filter(Boolean).join(' · ');
 
-    const scaleOptions = [{ value: 'auto', label: 'Auto' }, ...Object.entries(GANTT_SCALES).map(([value, option]) => ({ value, label: option.label }))];
-    const scaleLabel = scale === 'auto' ? `Scale: Auto (${GANTT_SCALES[timeline.scale].label})` : `Scale: ${GANTT_SCALES[scale].label}`;
+    const scaleName = key => t(`board.gantt.scale.${key}`);
+    const scaleOptions = [{ value: 'auto', label: scaleName('auto') }, ...Object.keys(GANTT_SCALES).map(value => ({ value, label: scaleName(value) }))];
+    const scaleLabel = scale === 'auto'
+        ? t('board.gantt.scaleAutoLabel', { scale: scaleName(timeline.scale) })
+        : t('board.gantt.scaleLabel', { scale: scaleName(scale) });
     const legend = mode === 'projects'
-        ? [{ key: 'range', tone: 'project', label: 'Rentang project' }, { key: 'done', tone: 'project', solid: true, label: 'Task selesai' }]
-        : STATUS_OPTIONS.map(option => ({ key: option.value, tone: STATUS_TONES[option.value], label: option.label }));
-    const cardTitle = mode === 'projects' ? 'All Projects' : activeProject?.name ?? 'Task Timeline';
-    const emptyText = mode === 'projects' ? 'Belum ada project.' : activeProject ? 'Project ini belum memiliki task.' : 'Belum ada project.';
+        ? [{ key: 'range', tone: 'project', label: t('board.gantt.legendRange') }, { key: 'done', tone: 'project', solid: true, label: t('board.gantt.legendDone') }]
+        : STATUS_OPTIONS.map(option => ({ key: option.value, tone: STATUS_TONES[option.value], label: statusLabel(option.value) }));
+    const cardTitle = mode === 'projects' ? t('board.gantt.allProjects') : activeProject?.name ?? t('board.gantt.taskTimeline');
+    const emptyText = mode === 'tasks' && activeProject ? t('board.gantt.emptyTasks') : t('board.gantt.emptyProjects');
 
     return <div className="gantt-page">
         <div className="kanban-heading">
-            <h1>{mode === 'projects' ? 'Calendar : Project Deadline Timeline' : 'Calendar : Task Deadline Timeline'}</h1>
+            <h1>{mode === 'projects' ? t('board.gantt.titleProjects') : t('board.gantt.titleTasks')}</h1>
         </div>
 
-        <div className="mytask-filters task-filters gantt-controls" role="group" aria-label="Tampilan Gantt chart" ref={barRef}>
+        <div className="mytask-filters task-filters gantt-controls" role="group" aria-label={t('board.gantt.viewGroup')} ref={barRef}>
             <button type="button" className={`task-filter-button${mode === 'projects' ? ' is-active' : ''}`} aria-pressed={mode === 'projects'}
-                onClick={() => change({ mode: 'projects', projectId: null })}>Project Deadlines</button>
+                onClick={() => change({ mode: 'projects', projectId: null })}>{t('board.gantt.projectDeadlines')}</button>
             <button type="button" className={`task-filter-button${mode === 'tasks' ? ' is-active' : ''}`} aria-pressed={mode === 'tasks'}
-                onClick={() => change({ mode: 'tasks', projectId: view.projectId })}>Task Timeline</button>
+                onClick={() => change({ mode: 'tasks', projectId: view.projectId })}>{t('board.gantt.taskTimeline')}</button>
 
             {mode === 'tasks' && <FilterMenu id="gantt-project" open={menu === 'gantt-project'} onOpen={setMenu}
-                label={activeProject?.name ?? 'Select Project'} active={Boolean(activeProject)}>
+                label={activeProject?.name ?? t('board.gantt.selectProject')} active={Boolean(activeProject)}>
                 <OptionList
                     options={projects.map(project => ({ value: project.id, label: project.name }))}
                     value={activeProject?.id ?? null}
@@ -398,30 +423,30 @@ export function GanttCalendar() {
                 <OptionList options={scaleOptions} value={scale} onSelect={value => { setScale(value); setMenu(null); }} />
             </FilterMenu>
 
-            <button type="button" className="task-filter-button" onClick={scrollToToday}>Today</button>
+            <button type="button" className="task-filter-button" onClick={scrollToToday}>{t('board.gantt.today')}</button>
         </div>
 
-        {loading && <p className="projects-empty" role="status">Memuat timeline…</p>}
+        {loading && <p className="projects-empty" role="status">{t('board.gantt.loading')}</p>}
         {error && <p className="projects-error" role="alert">{error}</p>}
 
-        {!loading && <section className="gantt-card" aria-label={mode === 'projects' ? 'Gantt chart deadline project' : `Gantt chart task ${activeProject?.name ?? ''}`.trim()}>
+        {!loading && <section className="gantt-card" aria-label={mode === 'projects' ? t('board.gantt.chartProjects') : t('board.gantt.chartTasks', { name: activeProject?.name ?? '' }).trim()}>
             <div className="gantt-card-head">
                 <div className="gantt-card-title">
                     <h2>{cardTitle}</h2>
                     <p className="gantt-summary">{summary}</p>
                 </div>
-                <ul className="gantt-legend" aria-label="Keterangan warna">
+                <ul className="gantt-legend" aria-label={t('board.gantt.legend')}>
                     {legend.map(item => <li key={item.key} className={`gantt-tone-${item.tone}${item.solid ? ' is-solid' : ''}`}><span className="gantt-swatch" aria-hidden="true" />{item.label}</li>)}
-                    <li className="gantt-legend-today"><span className="gantt-swatch gantt-swatch-today" aria-hidden="true" />Hari ini</li>
+                    <li className="gantt-legend-today"><span className="gantt-swatch gantt-swatch-today" aria-hidden="true" />{t('board.gantt.todayLegend')}</li>
                 </ul>
             </div>
 
             {rows.length === 0
-                ? <p className="projects-empty">{emptyText}{mode === 'projects' || !activeProject ? <> <a href="/projects">Buka Projects</a></> : null}</p>
-                : <div className="gantt-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label="Linimasa, geser horizontal untuk melihat tanggal lain">
+                ? <p className="projects-empty">{emptyText}{mode === 'projects' || !activeProject ? <> <a href="/projects">{t('board.gantt.openProjects')}</a></> : null}</p>
+                : <div className="gantt-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label={t('board.gantt.scrollRegion')}>
                     <div className="gantt-grid">
                         <div className="gantt-head" aria-hidden="true">
-                            <div className="gantt-label">{mode === 'projects' ? 'Project' : 'Task'}</div>
+                            <div className="gantt-label">{mode === 'projects' ? t('board.gantt.columnProject') : t('board.gantt.columnTask')}</div>
                             <div className="gantt-timeline-head" style={{ width: timeline.width }}>
                                 <div className="gantt-months">
                                     {timeline.months.map(month => <span key={month.key} style={{ width: month.days * timeline.dayWidth }}><b>{month.label}</b></span>)}
@@ -432,7 +457,7 @@ export function GanttCalendar() {
                                         className={tick.today ? 'is-today' : undefined}
                                         style={{ left: tick.offset * timeline.dayWidth, width: tick.span * timeline.dayWidth }}
                                     >{tick.label}</span>)}
-                                    {timeline.scale !== 'day' && <span className="gantt-today-flag" style={{ left: (timeline.todayOffset + 0.5) * timeline.dayWidth }}>Today</span>}
+                                    {timeline.scale !== 'day' && <span className="gantt-today-flag" style={{ left: (timeline.todayOffset + 0.5) * timeline.dayWidth }}>{t('board.gantt.today')}</span>}
                                 </div>
                             </div>
                         </div>
@@ -445,7 +470,7 @@ export function GanttCalendar() {
                                 />)}
                                 <span className="gantt-today" style={{ left: (timeline.todayOffset + 0.5) * timeline.dayWidth }} />
                             </div>
-                            <div role="list" aria-label={mode === 'projects' ? 'Daftar project' : 'Daftar task'}>
+                            <div role="list" aria-label={mode === 'projects' ? t('board.gantt.listProjects') : t('board.gantt.listTasks')}>
                                 {rows.map(row => <GanttRow key={row.id} row={row} mode={mode} timeline={timeline} onOpen={openRow} />)}
                             </div>
                         </div>
@@ -453,8 +478,8 @@ export function GanttCalendar() {
                 </div>}
 
             <p className="gantt-hint">{mode === 'projects'
-                ? 'Deadline project mengikuti due date task terakhirnya. Klik sebuah project untuk melihat timeline task-nya.'
-                : 'Bar dimulai saat task dibuat dan berakhir pada due date. Klik sebuah task untuk membuka detail dan mengatur due date-nya.'}</p>
+                ? t('board.gantt.hintProjects')
+                : t('board.gantt.hintTasks')}</p>
         </section>}
     </div>;
 }

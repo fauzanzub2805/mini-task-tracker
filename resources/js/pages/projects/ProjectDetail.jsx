@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { translate, useI18n } from '../../lib/i18n.js';
 import { CalendarPicker } from './CalendarPicker.jsx';
 import {
     formatDay,
@@ -15,8 +16,9 @@ import {
     STATUS_OPTIONS,
 } from './projectsApi.js';
 
-export function ProjectTabs({ items, active, onChange, label = 'Navigasi project' }) {
-    return <div className="projects-tabs" role="tablist" aria-label={label}>
+export function ProjectTabs({ items, active, onChange, label }) {
+    const { t } = useI18n();
+    return <div className="projects-tabs" role="tablist" aria-label={label ?? t('projects.tabs.navLabel')}>
         {items.map(item => <button
             key={item.id}
             type="button"
@@ -31,6 +33,7 @@ export function ProjectTabs({ items, active, onChange, label = 'Navigasi project
 }
 
 export function Modal({ title, onClose, children, labelledBy = 'projects-modal-title' }) {
+    const { t } = useI18n();
     useEffect(() => {
         const onKey = event => { if (event.key === 'Escape') onClose(); };
         document.addEventListener('keydown', onKey);
@@ -41,7 +44,7 @@ export function Modal({ title, onClose, children, labelledBy = 'projects-modal-t
         <div className="projects-modal" role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
             <div className="projects-modal-head">
                 <h2 id={labelledBy}>{title}</h2>
-                <button type="button" aria-label="Tutup" onClick={onClose}>×</button>
+                <button type="button" aria-label={t('projects.common.close')} onClick={onClose}>×</button>
             </div>
             {children}
         </div>
@@ -56,24 +59,26 @@ function projectDeadline(project, tasks) {
 }
 
 function ImageBlock({ project }) {
-    if (project?.image_url) return <img className="projects-detail-image" src={project.image_url} alt={`Gambar project ${project.name}`} />;
-    return <div className="projects-detail-image projects-image-placeholder" role="img" aria-label="Insert Image">
+    const { t } = useI18n();
+    if (project?.image_url) return <img className="projects-detail-image" src={project.image_url} alt={t('projects.image.alt', { name: project.name })} />;
+    return <div className="projects-detail-image projects-image-placeholder" role="img" aria-label={t('projects.image.placeholder')}>
         <span aria-hidden="true">!</span>
-        <p>Insert Image</p>
+        <p>{t('projects.image.placeholder')}</p>
     </div>;
 }
 
 export function ProjectInfoTab({ project, tasks, priorities, onAddTask, navigate }) {
+    const { t } = useI18n();
     const deadline = projectDeadline(project, tasks);
 
     return <div className="projects-info">
         <ImageBlock project={project} />
         <h2 className="projects-info-title">{project.name}</h2>
-        <p className="projects-info-description">{project.description || '(No detailed information of project)'}</p>
-        {deadline && <p className="projects-info-deadline">Project Deadline : {formatDay(deadline)}</p>}
+        <p className="projects-info-description">{project.description || t('projects.noDescription')}</p>
+        {deadline && <p className="projects-info-deadline">{t('projects.info.deadline', { date: formatDay(deadline) })}</p>}
 
         <div className="projects-task-list">
-            {tasks.length === 0 && <p className="projects-empty">Belum ada task pada project ini.</p>}
+            {tasks.length === 0 && <p className="projects-empty">{t('projects.info.noTasks')}</p>}
             {tasks.map(task => <a
                 key={task.id}
                 className="projects-task-row"
@@ -83,27 +88,28 @@ export function ProjectInfoTab({ project, tasks, priorities, onAddTask, navigate
                 <span className={`projects-priority-pill priority-${priorityKey(task.priority)}`}>{priorityLabel(task.priority)}</span>
                 <span className="projects-task-text">
                     <strong>{task.title}</strong>
-                    <small>{task.description || 'Belum ada deskripsi'}</small>
+                    <small>{task.description || t('projects.info.noTaskDescription')}</small>
                 </span>
                 <span className={`projects-status-badge status-${statusClass(task.status)}`}>{statusLabel(task.status)}</span>
             </a>)}
         </div>
 
         <div className="projects-info-actions">
-            <button type="button" className="projects-primary" onClick={onAddTask}>Add New Task</button>
+            <button type="button" className="projects-primary" onClick={onAddTask}>{t('projects.info.addTask')}</button>
         </div>
     </div>;
 }
 
-export function ActivityTab({ activities, emptyLabel = 'Belum ada aktivitas pada project ini.' }) {
+export function ActivityTab({ activities, emptyLabel }) {
+    const { t } = useI18n();
     return <div className="projects-activity" role="tabpanel">
         {activities.length === 0
-            ? <p className="projects-empty">{emptyLabel}</p>
+            ? <p className="projects-empty">{emptyLabel ?? t('projects.activity.empty')}</p>
             : <ul className="projects-activity-list">
                 {activities.map(activity => <li key={activity.id}>
                     <span className="projects-activity-dot" aria-hidden="true" />
                     <div>
-                        <p><strong>{activity.user?.name ?? 'Sistem'}</strong> {activity.description}</p>
+                        <p><strong>{activity.user?.name ?? t('projects.activity.system')}</strong> {activity.description}</p>
                         <small>{formatCommentStamp(activity.created_at)}</small>
                     </div>
                 </li>)}
@@ -114,11 +120,17 @@ export function ActivityTab({ activities, emptyLabel = 'Belum ada aktivitas pada
 // Peran project hanya "manager" dan "staff" (PRD 4.1) dan API anggota project
 // hanya menerima role_id. role_id staff diambil dari anggota project yang ada,
 // bukan angka hardcode, supaya tetap valid bila seed/id berubah.
+/** Label tampilan peran project; nilai API (`manager`/`staff`) tidak diubah. */
+function roleLabel(name) {
+    return ['manager', 'staff'].includes(name) ? translate(`projects.role.${name}`) : name;
+}
+
 export function staffRoleId(members = []) {
     return members.find(member => member.role?.name === 'staff')?.role?.id ?? null;
 }
 
 export function SettingsTab({ project, members = [], canManage, navigate, onRefresh }) {
+    const { t } = useI18n();
     const [name, setName] = useState(project.name ?? '');
     const [description, setDescription] = useState(project.description ?? '');
     const [busy, setBusy] = useState(false);
@@ -154,12 +166,12 @@ export function SettingsTab({ project, members = [], canManage, navigate, onRefr
     function selectImage(files) {
         if (busy || !files?.length) return;
         if (files.length !== 1) {
-            setImageError('Pilih satu gambar saja.');
+            setImageError(t('projects.image.errorSingle'));
             return;
         }
         const file = files[0];
         if (!PROJECT_IMAGE_TYPES.includes(file.type) || file.size > MAX_PROJECT_IMAGE_BYTES) {
-            setImageError('Pilih gambar JPEG, JPG, atau PNG maksimal 5 MB.');
+            setImageError(t('projects.image.errorType'));
             return;
         }
         setImageError('');
@@ -206,7 +218,7 @@ export function SettingsTab({ project, members = [], canManage, navigate, onRefr
 
     async function save(event) {
         event.preventDefault();
-        if (!name.trim()) { setError('Nama project wajib diisi.'); return; }
+        if (!name.trim()) { setError(t('projects.form.nameRequired')); return; }
         setBusy(true); setError(''); setNotice('');
         try {
             const result = await projectsApi.update(project.id, {
@@ -221,7 +233,7 @@ export function SettingsTab({ project, members = [], canManage, navigate, onRefr
             setImageError('');
             dirtyRef.current = false;
             notifyProjectsChanged();
-            setNotice('Perubahan project disimpan.');
+            setNotice(t('projects.settings.saved'));
             onRefresh?.();
         } catch (failure) {
             setError(failure.message);
@@ -237,7 +249,7 @@ export function SettingsTab({ project, members = [], canManage, navigate, onRefr
         try {
             await projectsApi.addMember(project.id, { user_id: Number(newMemberId), ...(roleId ? { role_id: roleId } : { role: 'staff' }) });
             setNewMemberId('');
-            setMemberNotice('Anggota ditambahkan ke project.');
+            setMemberNotice(t('projects.members.added'));
             notifyProjectsChanged();
             onRefresh?.();
         } catch (failure) {
@@ -249,12 +261,12 @@ export function SettingsTab({ project, members = [], canManage, navigate, onRefr
 
     async function removeMember(member) {
         if (!canManageMembers || memberBusy) return;
-        const memberName = member.user?.name ?? `User #${member.user_id}`;
-        if (!window.confirm(`Remove ${memberName} from this project? This only removes membership, not their user account.`)) return;
+        const memberName = member.user?.name ?? t('projects.members.unknownUser', { id: member.user_id });
+        if (!window.confirm(t('projects.members.confirmRemove', { name: memberName }))) return;
         setMemberBusy(true); setRemovingMemberId(member.user_id); setMemberError(''); setMemberNotice('');
         try {
             await projectsApi.removeMember(project.id, member.user_id);
-            setMemberNotice(`${memberName} removed from project.`);
+            setMemberNotice(t('projects.members.removed', { name: memberName }));
             notifyProjectsChanged();
             onRefresh?.();
         } catch (failure) {
@@ -265,7 +277,7 @@ export function SettingsTab({ project, members = [], canManage, navigate, onRefr
     }
 
     async function remove() {
-        if (!window.confirm(`Hapus project "${project.name}"?`)) return;
+        if (!window.confirm(t('projects.settings.confirmDelete', { name: project.name }))) return;
         setBusy(true); setError(''); setNotice('');
         try {
             await projectsApi.remove(project.id);
@@ -280,75 +292,75 @@ export function SettingsTab({ project, members = [], canManage, navigate, onRefr
 
     if (!canManage && !canManageMembers) {
         return <div className="projects-setting" role="tabpanel">
-            <p className="projects-empty">Hanya Project Manager yang dapat mengubah pengaturan project.</p>
+            <p className="projects-empty">{t('projects.settings.managerOnly')}</p>
         </div>;
     }
 
     return <div className="projects-setting" role="tabpanel">
         {canManage && <form className="projects-form" onSubmit={save}>
             <div className="projects-field">
-                <label className="projects-field-label" htmlFor="projects-setting-name">Project Name</label>
+                <label className="projects-field-label" htmlFor="projects-setting-name">{t('projects.form.name')}</label>
                 <div className="projects-field-body"><input id="projects-setting-name" disabled={busy} value={name} maxLength={200} onChange={event => { dirtyRef.current = true; setName(event.target.value); }} /></div>
             </div>
             <div className="projects-field">
-                <label className="projects-field-label" htmlFor="projects-setting-description">Description</label>
+                <label className="projects-field-label" htmlFor="projects-setting-description">{t('projects.form.description')}</label>
                 <div className="projects-field-body"><textarea id="projects-setting-description" disabled={busy} rows={5} value={description} onChange={event => { dirtyRef.current = true; setDescription(event.target.value); }} /></div>
             </div>
             <div className="projects-field projects-image-card">
-                <label className="projects-field-label" htmlFor="projects-setting-image">Image</label>
+                <label className="projects-field-label" htmlFor="projects-setting-image">{t('projects.image.label')}</label>
                 <div className="projects-field-body projects-image-editor">
                     <input ref={imageInputRef} id="projects-setting-image" className="projects-image-input" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={busy} onChange={event => {
                         selectImage(event.target.files); event.target.value = '';
                     }} aria-describedby="projects-image-help" />
                     <button type="button" className={`projects-image-dropzone${draggingImage ? ' is-dragging' : ''}`} disabled={busy}
-                        aria-label={displayedImageUrl ? 'Replace Image' : 'Choose Image'} aria-describedby="projects-image-help"
+                        aria-label={displayedImageUrl ? t('projects.image.replace') : t('projects.image.choose')} aria-describedby="projects-image-help"
                         onClick={() => imageInputRef.current?.click()}
                         onDragOver={event => { event.preventDefault(); if (!busy) setDraggingImage(true); }}
                         onDragLeave={() => setDraggingImage(false)}
                         onDrop={event => { event.preventDefault(); setDraggingImage(false); selectImage(event.dataTransfer.files); }}>
-                        {displayedImageUrl ? <img className="projects-image-preview" src={displayedImageUrl} alt="Project image preview" /> : <svg className="projects-image-icon" viewBox="0 0 80 80" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
+                        {displayedImageUrl ? <img className="projects-image-preview" src={displayedImageUrl} alt={t('projects.image.previewAlt')} /> : <svg className="projects-image-icon" viewBox="0 0 80 80" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
                             <rect x="8" y="8" width="64" height="64" rx="8" />
                             <circle cx="27" cy="27" r="6" />
                             <path d="M9 57 30 38l15 14 10-10 17 17" />
                         </svg>}
-                        <span className="projects-image-prompt">{displayedImageUrl ? 'Drop or click to replace image' : 'Drop your image here'}</span>
-                        <span id="projects-image-help" className="projects-image-help">Max 5 MB, only JPEG, JPG, PNG accepted</span>
+                        <span className="projects-image-prompt">{displayedImageUrl ? t('projects.image.replacePrompt') : t('projects.image.dropPrompt')}</span>
+                        <span id="projects-image-help" className="projects-image-help">{t('projects.image.help')}</span>
                     </button>
-                    <p className="projects-image-save-note">Click Save Changes to save your image changes.</p>
+                    <p className="projects-image-save-note">{t('projects.image.saveNote')}</p>
                     {(image || savedImageUrl) && !removeImage && <button type="button" className="projects-secondary" disabled={busy} onClick={() => {
                         setImage(null); setRemoveImage(true); setImageError('');
-                    }}>Remove Image</button>}
+                    }}>{t('projects.image.remove')}</button>}
                     {(image || removeImage) && <button type="button" className="projects-secondary" disabled={busy} onClick={() => {
                         setImage(null); setRemoveImage(false); setImageError('');
-                    }}>Cancel Image Change</button>}
-                    {removeImage && <p role="status">Gambar akan dihapus saat perubahan disimpan.</p>}
+                    }}>{t('projects.image.cancelChange')}</button>}
+                    {removeImage && <p role="status">{t('projects.image.willRemove')}</p>}
                     {imageError && <p className="projects-error" role="alert">{imageError}</p>}
                 </div>
             </div>
             {error && <p className="projects-error" role="alert">{error}</p>}
             {notice && <p className="projects-notice" role="status">{notice}</p>}
             <div className="projects-form-actions">
-                <button type="submit" className="projects-primary" disabled={busy}>Save Changes</button>
-                <button type="button" className="projects-secondary" disabled={busy} onClick={remove}>Delete Project</button>
+                <button type="submit" className="projects-primary" disabled={busy}>{t('projects.settings.save')}</button>
+                <button type="button" className="projects-secondary" disabled={busy} onClick={remove}>{t('projects.settings.delete')}</button>
             </div>
         </form>}
 
-        <section className="projects-setting-members" aria-label="Project Members">
-            <h3>Project Members</h3>
+        <section className="projects-setting-members" aria-label={t('projects.members.title')}>
+            <h3>{t('projects.members.title')}</h3>
             <ul className="projects-setting-member-list">
                 {members.map(member => <li key={member.user_id}>
                     <span className="projects-avatar" aria-hidden="true">{member.user?.name?.slice(0, 1)}</span>
-                    {member.user?.name ?? `User #${member.user_id}`}
-                    <small> · {member.role?.name ?? 'staff'}</small>
+                    {member.user?.name ?? t('projects.members.unknownUser', { id: member.user_id })}
+                    <small> · {roleLabel(member.role?.name ?? 'staff')}</small>
                     {canManageMembers && <button type="button" className="projects-secondary projects-member-remove"
-                        aria-label={`Remove ${member.user?.name ?? `User #${member.user_id}`} from project`}
+                        aria-label={t('projects.members.removeLabel', { name: member.user?.name ?? t('projects.members.unknownUser', { id: member.user_id }) })}
                         disabled={memberBusy || (member.role?.name === 'manager' && managerCount <= 1)}
-                        title={member.role?.name === 'manager' && managerCount <= 1 ? 'Add another manager before removing the last manager.' : undefined}
-                        onClick={() => removeMember(member)}>{removingMemberId === member.user_id ? 'Removing…' : 'Remove'}</button>}
+                        title={member.role?.name === 'manager' && managerCount <= 1 ? t('projects.members.lastManager') : undefined}
+                        onClick={() => removeMember(member)}>{removingMemberId === member.user_id ? t('projects.members.removing') : t('projects.members.remove')}</button>}
                 </li>)}
             </ul>
-            {canManageMembers && <form className="projects-member-form" onSubmit={addMember} aria-label="Add Project Member">
-                <label className="projects-field-label" htmlFor="projects-setting-new-member">Add existing user</label>
+            {canManageMembers && <form className="projects-member-form" onSubmit={addMember} aria-label={t('projects.members.formLabel')}>
+                <label className="projects-field-label" htmlFor="projects-setting-new-member">{t('projects.members.addExisting')}</label>
                 <div className="projects-member-row">
                     <select
                         id="projects-setting-new-member"
@@ -356,10 +368,10 @@ export function SettingsTab({ project, members = [], canManage, navigate, onRefr
                         value={newMemberId}
                         onChange={event => setNewMemberId(event.target.value)}
                     >
-                        <option value="">Pilih user</option>
+                        <option value="">{t('projects.members.choose')}</option>
                         {candidates.map(person => <option key={person.id} value={String(person.id)}>{person.name}</option>)}
                     </select>
-                    <button type="submit" className="projects-primary" disabled={memberBusy || !newMemberId}>Add Member</button>
+                    <button type="submit" className="projects-primary" disabled={memberBusy || !newMemberId}>{t('projects.members.add')}</button>
                 </div>
                 {peopleError && <p className="projects-error" role="alert">{peopleError}</p>}
                 {memberError && <p className="projects-error" role="alert">{memberError}</p>}
@@ -370,6 +382,7 @@ export function SettingsTab({ project, members = [], canManage, navigate, onRefr
 }
 
 export function CreateTaskForm({ project, members, priorities, canManage = false, navigate, onRefresh, onClose }) {
+    const { t } = useI18n();
     const options = useMemo(() => priorityOptions(priorities), [priorities]);
     const [form, setForm] = useState({ title: '', description: '', status: 'todo', priority_id: options.find(option => option.name === 'medium')?.id ?? '', due_date: '', assignee_id: '' });
     const [busy, setBusy] = useState(false);
@@ -389,8 +402,8 @@ export function CreateTaskForm({ project, members, priorities, canManage = false
     function selectImage(files) {
         const file = files?.[0];
         if (!file) return;
-        if (!/^image\/(jpeg|png)$/.test(file.type)) { setImageError('Hanya JPEG, JPG, atau PNG.'); return; }
-        if (file.size > 5 * 1024 * 1024) { setImageError('Ukuran foto maksimal 5 MB.'); return; }
+        if (!/^image\/(jpeg|png)$/.test(file.type)) { setImageError(t('projects.task.photoTypeError')); return; }
+        if (file.size > 5 * 1024 * 1024) { setImageError(t('projects.task.photoSizeError')); return; }
         setImageError('');
         setImage(file);
         setPreviewUrl(current => { if (current) URL.revokeObjectURL(current); return URL.createObjectURL(file); });
@@ -403,7 +416,7 @@ export function CreateTaskForm({ project, members, priorities, canManage = false
 
     async function submit(event) {
         event.preventDefault();
-        if (!form.title.trim()) { setError('Title wajib diisi.'); return; }
+        if (!form.title.trim()) { setError(t('projects.task.titleRequired')); return; }
         setBusy(true); setError('');
         try {
             const payload = {
@@ -437,84 +450,85 @@ export function CreateTaskForm({ project, members, priorities, canManage = false
         }
     }
 
-    return <form className="projects-form" onSubmit={submit} aria-label="Add New Task">
+    return <form className="projects-form" onSubmit={submit} aria-label={t('projects.info.addTask')}>
         <div className="projects-field">
-            <label className="projects-field-label" htmlFor="projects-task-title">Title</label>
+            <label className="projects-field-label" htmlFor="projects-task-title">{t('projects.task.title')}</label>
             <div className="projects-field-body"><input id="projects-task-title" value={form.title} maxLength={200} required onChange={event => update('title', event.target.value)} /></div>
         </div>
         <div className="projects-field">
-            <label className="projects-field-label" htmlFor="projects-task-description">Description</label>
+            <label className="projects-field-label" htmlFor="projects-task-description">{t('projects.form.description')}</label>
             <div className="projects-field-body"><textarea id="projects-task-description" rows={4} value={form.description} onChange={event => update('description', event.target.value)} /></div>
         </div>
         <div className="projects-grid-2">
             <div className="projects-field">
-                <label className="projects-field-label" htmlFor="projects-task-priority">Priority</label>
+                <label className="projects-field-label" htmlFor="projects-task-priority">{t('projects.col.priority')}</label>
                 <div className="projects-field-body"><select id="projects-task-priority" value={form.priority_id} onChange={event => update('priority_id', event.target.value)}>
                     {options.map(option => <option key={option.name} value={option.id ?? ''} disabled={option.id === null}>{priorityLabel(option)}</option>)}
                 </select></div>
             </div>
             <div className="projects-field">
-                <label className="projects-field-label" htmlFor="projects-task-status">Status</label>
+                <label className="projects-field-label" htmlFor="projects-task-status">{t('projects.col.status')}</label>
                 <div className="projects-field-body"><select id="projects-task-status" value={form.status} onChange={event => update('status', event.target.value)}>
                     {STATUS_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select></div>
             </div>
         </div>
         {canManage && <div className="projects-field">
-            <label className="projects-field-label" htmlFor="projects-task-assignee">Assignee</label>
+            <label className="projects-field-label" htmlFor="projects-task-assignee">{t('projects.col.assignee')}</label>
             <div className="projects-field-body"><select id="projects-task-assignee" value={form.assignee_id} onChange={event => update('assignee_id', event.target.value)}>
-                <option value="">Belum ditugaskan</option>
+                <option value="">{t('projects.unassigned')}</option>
                 {members.map(member => <option key={member.user_id} value={member.user_id}>{member.user?.name}</option>)}
             </select></div>
         </div>}
         <div className="projects-field">
-            <span className="projects-field-label">Due Date</span>
+            <span className="projects-field-label">{t('projects.task.dueDate')}</span>
             <div className="projects-field-body projects-calendar-body">
                 <CalendarPicker value={form.due_date} onChange={value => update('due_date', value)} id="projects-task-calendar" />
             </div>
         </div>
         <div className="projects-field projects-image-card">
-            <label className="projects-field-label" htmlFor="projects-task-image">Task Photo</label>
+            <label className="projects-field-label" htmlFor="projects-task-image">{t('projects.task.photo')}</label>
             <div className="projects-field-body projects-image-editor">
                 <input ref={imageInputRef} id="projects-task-image" className="projects-image-input" type="file"
                     accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={busy}
                     onChange={event => { selectImage(event.target.files); event.target.value = ''; }}
                     aria-describedby="projects-task-image-help" />
                 <button type="button" className="projects-image-dropzone" disabled={busy}
-                    aria-label={previewUrl ? 'Replace Task Photo' : 'Choose Task Photo'}
+                    aria-label={previewUrl ? t('projects.task.replacePhoto') : t('projects.task.choosePhoto')}
                     onClick={() => imageInputRef.current?.click()}>
                     {previewUrl
-                        ? <img className="projects-image-preview" src={previewUrl} alt="Task photo preview" />
+                        ? <img className="projects-image-preview" src={previewUrl} alt={t('projects.task.photoPreviewAlt')} />
                         : <svg className="projects-image-icon" viewBox="0 0 80 80" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
                             <rect x="8" y="8" width="64" height="64" rx="8" />
                             <circle cx="27" cy="27" r="6" />
                             <path d="M9 57 30 38l15 14 10-10 17 17" />
                         </svg>}
-                    <span className="projects-image-prompt">{previewUrl ? 'Click to replace photo' : 'Add a task photo'}</span>
-                    <span id="projects-task-image-help" className="projects-image-help">Max 5 MB, only JPEG, JPG, PNG accepted</span>
+                    <span className="projects-image-prompt">{previewUrl ? t('projects.task.photoReplacePrompt') : t('projects.task.photoPrompt')}</span>
+                    <span id="projects-task-image-help" className="projects-image-help">{t('projects.image.help')}</span>
                 </button>
-                {image && <button type="button" className="projects-secondary" disabled={busy} onClick={clearImage}>Remove Photo</button>}
+                {image && <button type="button" className="projects-secondary" disabled={busy} onClick={clearImage}>{t('projects.task.removePhoto')}</button>}
                 {imageError && <p className="projects-error" role="alert">{imageError}</p>}
             </div>
         </div>
         {error && <p className="projects-error" role="alert">{error}</p>}
         <div className="projects-form-actions">
-            <button type="submit" className="projects-primary" disabled={busy}>Add Task</button>
-            <button type="button" className="projects-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+            <button type="submit" className="projects-primary" disabled={busy}>{t('projects.task.submit')}</button>
+            <button type="button" className="projects-secondary" disabled={busy} onClick={onClose}>{t('projects.common.cancel')}</button>
         </div>
     </form>;
 }
 
 export function ProjectDetail({ project, tasks, members, activities, priorities, user, canManage, navigate, onRefresh }) {
+    const { t } = useI18n();
     const [tab, setTab] = useState('project-info');
     const [addingTask, setAddingTask] = useState(false);
 
     useEffect(() => setTab('project-info'), [project.id]);
 
     const tabs = [
-        { id: 'project-info', label: 'Project Info' },
-        { id: 'project-activity', label: 'Project Activity' },
-        { id: 'project-setting', label: 'Project Setting' },
+        { id: 'project-info', label: t('projects.tabs.info') },
+        { id: 'project-activity', label: t('projects.tabs.activity') },
+        { id: 'project-setting', label: t('projects.tabs.setting') },
     ];
 
     return <>
@@ -530,7 +544,7 @@ export function ProjectDetail({ project, tasks, members, activities, priorities,
             {tab === 'project-activity' && <ActivityTab activities={activities} />}
             {tab === 'project-setting' && <SettingsTab project={project} members={members} canManage={canManage} navigate={navigate} onRefresh={onRefresh} />}
         </div>
-        {addingTask && <Modal title="Add New Task" onClose={() => setAddingTask(false)} labelledBy="projects-add-task-title">
+        {addingTask && <Modal title={t('projects.info.addTask')} onClose={() => setAddingTask(false)} labelledBy="projects-add-task-title">
             <CreateTaskForm
                 project={project}
                 members={members}

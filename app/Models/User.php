@@ -18,6 +18,9 @@ use Spatie\Permission\Traits\HasRoles;
 #[Hidden(['password_hash'])]
 class User extends Authenticatable
 {
+    /** Bahasa antarmuka yang didukung halaman Settings. */
+    public const LOCALES = ['en', 'id'];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable;
 
@@ -50,6 +53,8 @@ class User extends Authenticatable
     {
         return [
             'password_hash' => 'hashed',
+            'email_notifications' => 'boolean',
+            'whatsapp_notifications' => 'boolean',
         ];
     }
 

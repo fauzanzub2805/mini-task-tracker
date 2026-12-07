@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../../lib/i18n.js';
 import { priorityLabel, priorityOptions, STATUS_OPTIONS, statusLabel } from './projectsApi.js';
 
 /**
@@ -110,6 +111,7 @@ export function OptionList({ options, value, emptyLabel, onSelect }) {
 
 /** Dropdown dengan kolom pencarian: menampilkan semua nama sebelum ada input. */
 function PeopleMenu({ label, placeholder, options, value, emptyLabel, onSelect }) {
+    const { t } = useI18n();
     const [term, setTerm] = useState('');
     const needle = term.trim().toLowerCase();
     const rows = needle ? options.filter(person => person.name.toLowerCase().includes(needle)) : options;
@@ -137,11 +139,12 @@ function PeopleMenu({ label, placeholder, options, value, emptyLabel, onSelect }
                 </button>
             </li>)}
         </ul>
-        {rows.length === 0 && <p className="task-filter-empty">Nama tidak ditemukan.</p>}
+        {rows.length === 0 && <p className="task-filter-empty">{t('tasks.filters.noName')}</p>}
     </>;
 }
 
 export function TaskFilters({ filters, onChange, projects = [], priorities = [], users = [], showStatus = true }) {
+    const { t, locale } = useI18n();
     const [open, setOpen] = useState(null);
     const barRef = useRef(null);
 
@@ -171,60 +174,61 @@ export function TaskFilters({ filters, onChange, projects = [], priorities = [],
         return roles.includes('manager') || roles.includes('admin');
     }), [users]);
 
+    // `locale` ikut dependensi agar label prioritas mengikuti bahasa aktif.
     const priorityChoices = useMemo(() => [...priorityOptions(priorities)]
         .sort((a, b) => (b.level ?? 0) - (a.level ?? 0))
-        .map(priority => ({ value: priority.name, label: priorityLabel(priority) })), [priorities]);
+        .map(priority => ({ value: priority.name, label: priorityLabel(priority) })), [priorities, locale]);
 
-    const statusOptions = STATUS_OPTIONS.map(option => ({ value: option.value, label: option.label }));
+    const statusOptions = STATUS_OPTIONS.map(option => ({ value: option.value, label: statusLabel(option.value) }));
     const projectOptions = projects.map(project => ({ value: project.id, label: project.name }));
 
     const creatorName = managers.find(person => person.id === filters.createdBy)?.name;
     const assigneeName = users.find(person => person.id === filters.assignee)?.name;
     const projectName = projects.find(project => project.id === filters.projectId)?.name;
 
-    return <div className="mytask-filters task-filters" role="group" aria-label="Filter task" ref={barRef}>
+    return <div className="mytask-filters task-filters" role="group" aria-label={t('tasks.filters.group')} ref={barRef}>
         <button
             type="button"
             className={`task-filter-button${filters.mine ? ' is-active' : ''}`}
             aria-pressed={filters.mine}
             onClick={() => set('mine', !filters.mine)}
-        >Assigned to me</button>
+        >{t('tasks.filters.assignedToMe')}</button>
 
         <FilterMenu id="created-by" open={open === 'created-by'} onOpen={setOpen}
-            label={creatorName ?? 'Created by'} active={Boolean(filters.createdBy)}>
+            label={creatorName ?? t('tasks.filters.createdBy')} active={Boolean(filters.createdBy)}>
             <PeopleMenu
-                label="Created by"
-                placeholder="Search project manager"
+                label={t('tasks.filters.createdBy')}
+                placeholder={t('tasks.filters.searchManager')}
                 options={managers}
                 value={filters.createdBy}
-                emptyLabel="Created by"
+                emptyLabel={t('tasks.filters.createdBy')}
                 onSelect={value => set('createdBy', value)}
             />
         </FilterMenu>
 
         <FilterMenu id="project" open={open === 'project'} onOpen={setOpen}
-            label={projectName ?? 'All Projects'} active={Boolean(filters.projectId)}>
-            <OptionList options={projectOptions} value={filters.projectId} emptyLabel="All Projects" onSelect={value => set('projectId', value)} />
+            label={projectName ?? t('tasks.filters.allProjects')} active={Boolean(filters.projectId)}>
+            <OptionList options={projectOptions} value={filters.projectId} emptyLabel={t('tasks.filters.allProjects')} onSelect={value => set('projectId', value)} />
         </FilterMenu>
 
         <FilterMenu id="priority" open={open === 'priority'} onOpen={setOpen}
-            label={filters.priority ? priorityLabel({ name: filters.priority }) : 'Any Priority'} active={Boolean(filters.priority)}>
-            <OptionList options={priorityChoices} value={filters.priority} emptyLabel="Any Priority" onSelect={value => set('priority', value)} />
+            label={filters.priority ? priorityLabel({ name: filters.priority }) : t('tasks.filters.anyPriority')} active={Boolean(filters.priority)}>
+            <OptionList options={priorityChoices} value={filters.priority} emptyLabel={t('tasks.filters.anyPriority')} onSelect={value => set('priority', value)} />
         </FilterMenu>
 
         {showStatus && <FilterMenu id="status" open={open === 'status'} onOpen={setOpen}
-            label={filters.status ? statusLabel(filters.status) : 'Any Status'} active={Boolean(filters.status)}>
-            <OptionList options={statusOptions} value={filters.status} emptyLabel="Any Status" onSelect={value => set('status', value)} />
+            label={filters.status ? statusLabel(filters.status) : t('tasks.filters.anyStatus')} active={Boolean(filters.status)}>
+            <OptionList options={statusOptions} value={filters.status} emptyLabel={t('tasks.filters.anyStatus')} onSelect={value => set('status', value)} />
         </FilterMenu>}
 
         <FilterMenu id="assignee" open={open === 'assignee'} onOpen={setOpen} chevron={false}
-            label={assigneeName ?? 'Assigned to'} active={Boolean(filters.assignee)}>
+            label={assigneeName ?? t('tasks.filters.assignedTo')} active={Boolean(filters.assignee)}>
             <PeopleMenu
-                label="Assigned to"
-                placeholder="Search assignee"
+                label={t('tasks.filters.assignedTo')}
+                placeholder={t('tasks.filters.searchAssignee')}
                 options={users}
                 value={filters.assignee}
-                emptyLabel="Assigned to"
+                emptyLabel={t('tasks.filters.assignedTo')}
                 onSelect={value => set('assignee', value)}
             />
         </FilterMenu>
