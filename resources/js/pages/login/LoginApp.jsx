@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLogin } from './useLogin.js';
 import { LOCALES, useI18n } from '../../lib/i18n.js';
+import { BrandMark } from '../../lib/BrandMark.jsx';
 
 /** Skenario preview → kunci label i18n (diterjemahkan saat render). */
 export const PREVIEW_STATES = {
@@ -19,7 +20,7 @@ function Icon({ kind }) {
 export function BrandPanel() {
     const { t } = useI18n();
     return <aside className="signin-brand" aria-label="Rekayasa Task Tracker">
-        <div className="signin-logo"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#444ce7" /><path d="M10 9v15m6-10v10m6-13v13" stroke="white" strokeWidth="3" strokeLinecap="round" /></svg><div><strong>Rekayasa</strong><span>Task Tracker</span></div></div>
+        <div className="signin-logo"><BrandMark /><div><strong>Rekayasa</strong><span>Task Tracker</span></div></div>
         <p>{t('login.tagline')}</p>
         <img className="signin-illustration" src="/images/login-illustration.png" alt="" />
     </aside>;

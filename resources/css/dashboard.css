@@ -2,9 +2,9 @@ html:has(.dashboard-shell) { scroll-behavior: smooth; scroll-padding-top: 100px;
 .dashboard-shell { min-height: 100vh; background: #faf6c6; color: #172237; }
 .dashboard-sidebar { position: fixed; inset: 0 auto 0 0; width: 235px; background: #ac1025; color: white; z-index: 30; padding: 32px 20px; overflow-y: auto; }
 .dashboard-brand { display: flex; align-items: center; gap: 9px; margin: 0 10px 48px; color: white; text-decoration: none; }
-.dashboard-brand > span { display: grid; place-items: center; background: #4549eb; border-radius: 7px; width: 30px; height: 30px; font-size: 25px; }
-.dashboard-brand strong { font-size: 24px; line-height: 1.2; }
-.dashboard-brand small { display: block; font-size: 14px; }
+.dashboard-brand > svg { flex-shrink: 0; }
+.dashboard-brand strong { display: block; font-size: 28px; line-height: 1.15; font-weight: 700; }
+.dashboard-brand span { display: block; font-size: 19px; line-height: 1.2; }
 .dashboard-nav-item { display: flex; width: 100%; align-items: center; gap: 10px; background: #f13d31; border-radius: 3px; padding: 9px 12px; margin-bottom: 9px; text-align: left; }
 .dashboard-chevron { display: block; margin-left: auto; flex: 0 0 22px; width: 22px; height: 22px; transform: rotate(0deg); transform-origin: center; }
 .dashboard-chevron.is-open { transform: rotate(90deg); }

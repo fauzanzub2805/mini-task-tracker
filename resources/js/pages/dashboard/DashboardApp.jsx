@@ -6,6 +6,7 @@ import { MessagePage } from '../profile/MessagePage.jsx';
 import { ProfilePage, roleText } from '../profile/ProfilePage.jsx';
 import { SettingsPage } from '../settings/SettingsPage.jsx';
 import { useI18n } from '../../lib/i18n.js';
+import { BrandMark } from '../../lib/BrandMark.jsx';
 import { messagingApi } from '../../lib/messagingApi.js';
 import { initials } from '../../lib/format.js';
 import { AccountMenu } from './AccountMenu.jsx';
@@ -176,7 +177,7 @@ export function DashboardApp({ user = null, notifications = [], page: initialPag
 
     return <div className={`dashboard-shell ${isDashboard ? '' : 'dashboard-profile-theme'}`}>
         <aside className={`dashboard-sidebar ${mobileOpen ? 'is-open' : ''}`} id="dashboard-sidebar" aria-label={t('nav.mainNavigation')}>
-            <a className="dashboard-brand" href="/dashboard" onClick={closeMobile}><span aria-hidden="true">▥</span><div><strong>{t('common.brandTitle')}</strong><small>{t('common.brandSubtitle')}</small></div></a>
+            <a className="dashboard-brand" href="/dashboard" onClick={closeMobile}><BrandMark /><div><strong>{t('common.brandTitle')}</strong><span>{t('common.brandSubtitle')}</span></div></a>
             <nav>
                 <button className="dashboard-nav-item" aria-expanded={expanded} aria-controls="dashboard-sections" onClick={() => setExpanded(!expanded)}><DashboardIcon />{t('nav.dashboard')}<SidebarChevron open={expanded} /></button>
                 {expanded && <div id="dashboard-sections" className="dashboard-subnav">
