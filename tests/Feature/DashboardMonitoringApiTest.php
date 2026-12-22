@@ -24,11 +24,13 @@ class DashboardMonitoringApiTest extends ApiTestCase
         foreach ([$manager, $staff] as $user) {
             $response = $this->actingAs($user)->getJson('/dashboard/monitoring')->assertOk()
                 ->assertJsonPath('total', 7)
-                ->assertJsonPath('summary', ['todo' => 3, 'in_progress' => 1, 'finish_dev' => 1, 'testing' => 1, 'done' => 1])
-                ->assertJsonMissing(['id' => $secret->id, 'project_id' => $hidden->id]);
+                ->assertJsonPath('summary', ['todo' => 3, 'in_progress' => 1, 'finish_dev' => 1, 'testing' => 1, 'done' => 1]);
 
             $rows = collect($response->json('data'));
             $this->assertCount(7, $rows);
+            // Bandingkan id baris saja: id entitas lain (mis. manager) bisa kebetulan sama.
+            $this->assertNotContains($secret->id, $rows->pluck('id')->all());
+            $this->assertNotContains($hidden->id, $rows->pluck('project_id')->all());
             // Angka ringkasan selalu sama dengan isi daftar.
             foreach ($response->json('summary') as $status => $count) {
                 $this->assertSame($count, $rows->where('status', $status)->count());

@@ -20,8 +20,8 @@ class DashboardLiveDataApiTest extends ApiTestCase
             $this->getJson('/projects')->assertOk()->assertJsonCount(1, 'data')
                 ->assertJsonPath('data.0.id', $visible->id);
             $this->getJson("/projects/{$visible->id}/tasks")->assertOk()
-                ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $task->id)
-                ->assertJsonMissing(['id' => $secret->id]);
+                // Bandingkan id task saja: id entitas lain (project, user) bisa kebetulan sama.
+                ->assertJsonCount(1, 'data')->assertJsonPath('data.*.id', [$task->id]);
             $this->getJson("/projects/{$visible->id}/members")->assertOk();
             $this->getJson("/projects/{$hidden->id}/tasks")->assertForbidden();
             $this->getJson("/projects/{$hidden->id}/members")->assertForbidden();
