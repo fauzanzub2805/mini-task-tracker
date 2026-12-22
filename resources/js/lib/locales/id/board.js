@@ -89,7 +89,7 @@ export default {
 
     // Dashboard: AI Chatbot
     'board.chatbot.welcome': 'Selamat datang, {name}!',
-    'board.chatbot.intro': 'Tanya AI tentang project dan task Anda, atau minta AI membuat dan mengubahnya.',
+    'board.chatbot.intro': 'Tanya AI tentang project, task, dan jadwal Anda, atau minta AI membuat, mengubah, dan mengatur deadline-nya.',
     'board.chatbot.suggestion1': 'Task saya yang deadline-nya paling dekat apa saja?',
     'board.chatbot.suggestion2': 'Tampilkan semua project saya',
     'board.chatbot.suggestion3': 'Buat task baru',

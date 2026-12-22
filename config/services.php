@@ -33,6 +33,8 @@ return [
     'chatbot' => [
         'provider' => env('CHATBOT_PROVIDER', 'gemini'),
         'model' => env('CHATBOT_MODEL'),
+        // Dipakai otomatis bila model utama penuh/kena limit (kosong = model teringan provider).
+        'fallback_model' => env('CHATBOT_FALLBACK_MODEL'),
     ],
 
     'slack' => [

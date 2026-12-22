@@ -89,7 +89,7 @@ export default {
 
     // Dashboard: AI Chatbot
     'board.chatbot.welcome': 'Welcome, {name}!',
-    'board.chatbot.intro': 'Ask the AI about your projects and tasks, or have it create and update them.',
+    'board.chatbot.intro': 'Ask the AI about your projects, tasks, and schedule, or have it create, update, and reschedule them.',
     'board.chatbot.suggestion1': 'Which of my tasks are due soonest?',
     'board.chatbot.suggestion2': 'Show all my projects',
     'board.chatbot.suggestion3': 'Create a new task',

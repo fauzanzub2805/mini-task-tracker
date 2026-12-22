@@ -23,12 +23,22 @@ class ActionTool implements Tool
      * @param  Closure(JsonSchema): array  $schema
      * @param  Closure(Request): mixed  $handler
      */
+    private ?Closure $onRun = null;
+
     public function __construct(
         private string $name,
         private string $description,
         private Closure $schema,
         private Closure $handler,
     ) {}
+
+    /** Dipanggil setiap kali tool ini benar-benar dijalankan oleh model. */
+    public function onRun(Closure $callback): static
+    {
+        $this->onRun = $callback;
+
+        return $this;
+    }
 
     public function name(): string
     {
@@ -47,6 +57,10 @@ class ActionTool implements Tool
 
     public function handle(Request $request): Stringable|string
     {
+        if ($this->onRun) {
+            ($this->onRun)();
+        }
+
         try {
             $result = ($this->handler)($request);
         } catch (AuthorizationException) {
