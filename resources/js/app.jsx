@@ -2,6 +2,7 @@ import { StrictMode, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LoginApp } from './pages/login/LoginApp.jsx';
 import { PasswordApp } from './pages/password/PasswordApp.jsx';
+import { RegisterApp } from './pages/register/RegisterApp.jsx';
 import { setLocale, storedLocale } from './lib/i18n.js';
 import '../css/login.css';
 
@@ -27,6 +28,14 @@ function bootstrap() {
     if (passwordEl) {
         setLocale(storedLocale(), { persist: false });
         createRoot(passwordEl).render(createElement(StrictMode, null, createElement(PasswordApp, readOptions(passwordEl, 'passwordApp'))));
+        return;
+    }
+
+    // Halaman registrasi dari tautan undangan memakai layout tamu yang sama.
+    const registerEl = document.getElementById('register-app');
+    if (registerEl) {
+        setLocale(storedLocale(), { persist: false });
+        createRoot(registerEl).render(createElement(StrictMode, null, createElement(RegisterApp, readOptions(registerEl, 'registerApp'))));
         return;
     }
 

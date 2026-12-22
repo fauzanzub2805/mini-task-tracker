@@ -29,6 +29,8 @@ Route::view('/dashboard/preview', 'dashboard')->name('dashboard.preview');
 
 // Publik
 Route::get('/invitations/{token}', [InvitationController::class, 'show']);
+// Halaman registrasi dari tautan email undangan (/register?token=...).
+Route::get('/register', [InvitationController::class, 'registerPage'])->middleware('throttle:60,1')->name('register');
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
@@ -60,7 +62,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
     Route::post('/notifications/{id}/read', [NotificationController::class, 'read'])->whereNumber('id');
 
-    Route::get('/invitations', [InvitationController::class, 'index']);
+    // Halaman Invitation (HTML, khusus admin) dan daftar undangan (JSON) berbagi URL.
+    Route::get('/invitations', [InvitationController::class, 'index'])->name('invitations');
     Route::post('/invitations', [InvitationController::class, 'store']);
     Route::delete('/invitations/{invitation}', [InvitationController::class, 'destroy']);
 

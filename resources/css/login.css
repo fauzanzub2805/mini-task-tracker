@@ -72,3 +72,6 @@
 .signin-alert { background: #fff1f1; color: #b4232b; border: 1px solid #f4c2c4; }
 .signin-content > a.signin-button { text-decoration: none; }
 .signin-support a { color: #365bff; }
+
+/* Registrasi dari undangan: email berasal dari undangan dan tidak bisa diubah. */
+.signin-input-wrap input[readonly] { background: #f5f7fb; color: #647794; }

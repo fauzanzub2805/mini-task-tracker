@@ -13,9 +13,10 @@
             request()->routeIs('kanban') => 'kanban',
             request()->routeIs('calendar') => 'calendar',
             request()->is('projects', 'projects/*') => 'projects',
+            request()->routeIs('invitations') => 'invitations',
             default => 'dashboard',
         };
-        $isAppPage = request()->routeIs('dashboard', 'profile', 'profile.messages', 'kanban', 'calendar', 'settings') || $page === 'projects';
+        $isAppPage = request()->routeIs('dashboard', 'profile', 'profile.messages', 'kanban', 'calendar', 'settings', 'invitations') || $page === 'projects';
         $account = $isAppPage ? request()->user() : null;
         $dashboardOptions = [
             'page' => $page,
@@ -23,6 +24,8 @@
                 'id' => $account->id,
                 'name' => $account->name,
                 'roles' => $account->getRoleNames()->values()->all(),
+                // Menu Invitation hanya untuk peran yang punya izin undangan (admin).
+                'can' => ['invite' => $account->can('invitation.view')],
                 'settings' => \App\Http\Controllers\SettingsController::payload($account),
             ] : null,
         ];
@@ -31,6 +34,7 @@
             'profile' => 'Profile',
             'settings' => 'Settings',
             'projects' => 'Projects',
+            'invitations' => 'Invitations',
             'kanban' => 'Kanban Board',
             'calendar' => 'Calendar',
             default => $account ? 'Dashboard' : 'Dashboard Preview',

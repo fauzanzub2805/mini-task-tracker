@@ -8,6 +8,7 @@ export function appPage(path) {
     if (path === '/settings') return 'settings';
     if (path === '/kanban') return 'kanban';
     if (path === '/calendar') return 'calendar';
+    if (path === '/invitations') return 'invitations';
     if (/^\/projects(?:\/\d+(?:\/tasks\/\d+)?)?\/?$/.test(path)) return 'projects';
     return null;
 }
@@ -48,7 +49,7 @@ export function useAppNavigation(initialPage) {
     }, []);
     // Judul tab mengikuti bahasa aktif; scroll hanya saat rute berubah.
     useEffect(() => {
-        const labels = { dashboard: 'nav.dashboard', projects: 'nav.projects', profile: 'nav.profile', messages: 'nav.message', kanban: 'nav.kanban', calendar: 'nav.calendar', settings: 'nav.settings' };
+        const labels = { dashboard: 'nav.dashboard', projects: 'nav.projects', profile: 'nav.profile', messages: 'nav.message', kanban: 'nav.kanban', calendar: 'nav.calendar', settings: 'nav.settings', invitations: 'nav.invitations' };
         document.title = `${t(labels[route.page] ?? 'nav.dashboard')} · ${t('common.appName')}`;
     }, [route, t]);
     useEffect(() => {

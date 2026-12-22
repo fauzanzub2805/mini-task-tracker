@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\InvitationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,13 @@ class Invitation extends Model
     public const STATUS_PENDING = 'pending';
     public const STATUS_ACCEPTED = 'accepted';
     public const STATUS_REVOKED = 'revoked';
+
+    /**
+     * Keadaan tampilan: status di DB ditambah "expired", yang dihitung dari
+     * expires_at (tidak pernah disimpan sebagai status).
+     */
+    public const STATE_EXPIRED = 'expired';
+    public const STATES = [self::STATUS_PENDING, self::STATE_EXPIRED, self::STATUS_ACCEPTED, self::STATUS_REVOKED];
 
     /** Tabel hanya punya created_at (tanpa updated_at). */
     public const UPDATED_AT = null;
@@ -63,5 +71,23 @@ class Invitation extends Model
     public function isUsable(): bool
     {
         return $this->status === self::STATUS_PENDING && $this->expires_at->isFuture();
+    }
+
+    /** pending | expired | accepted | revoked. */
+    public function state(): string
+    {
+        return $this->status === self::STATUS_PENDING && ! $this->expires_at->isFuture()
+            ? self::STATE_EXPIRED
+            : $this->status;
+    }
+
+    /** Filter berdasarkan keadaan tampilan (lihat STATES). */
+    public function scopeInState(Builder $query, string $state): void
+    {
+        match ($state) {
+            self::STATUS_PENDING => $query->where('status', self::STATUS_PENDING)->where('expires_at', '>', now()),
+            self::STATE_EXPIRED => $query->where('status', self::STATUS_PENDING)->where('expires_at', '<=', now()),
+            default => $query->where('status', $state),
+        };
     }
 }

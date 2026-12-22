@@ -1,0 +1,63 @@
+/* Halaman Invitation (admin) — mengikuti gaya kartu halaman Settings. */
+.invitations-page { padding-top: 18px; max-width: 1180px; }
+.invitations-page h1 { font-size: clamp(30px, 3vw, 42px); font-weight: 700; letter-spacing: -.5px; }
+.invitations-lead { max-width: 720px; color: #61748d; font-size: 16px; line-height: 1.55; margin: 4px 0 28px; }
+.invitations-card { padding: 24px 28px 28px; background: #fff; border: 1px solid #e8e6e0; border-radius: 14px; box-shadow: 0 6px 18px #1722370f; }
+.invitations-card + .invitations-card { margin-top: 24px; }
+.invitations-card h2 { font-size: 17px; font-weight: 600; }
+
+.invitations-form { display: grid; grid-template-columns: minmax(0, 1fr) 190px auto; gap: 16px; align-items: start; margin-top: 16px; }
+.invitations-field label { display: block; font-size: 14px; line-height: 21px; font-weight: 500; color: #3b4a5f; margin-bottom: 6px; }
+.invitations-field input, .invitations-field select { width: 100%; height: 48px; padding: 0 14px; border: 1px solid #d5dbe3; border-radius: 10px; font-size: 16px; background: #fff; color: #172237; }
+.invitations-field input::placeholder { color: #8d99ab; }
+.invitations-field input[aria-invalid="true"] { border-color: #d64550; }
+.invitations-field input:disabled, .invitations-field select:disabled { background: #f6f7f9; }
+.invitations-field-error { color: #a3121f; font-size: 13px; margin-top: 6px; }
+/* 27px = tinggi label + jaraknya, agar tombol sejajar dengan input. */
+.invitations-submit { height: 48px; margin-top: 27px; padding: 0 24px; border-radius: 10px; background: #f13d31; color: #fff; font-size: 15px; font-weight: 500; white-space: nowrap; }
+.invitations-submit:not(:disabled):hover { background: #d83227; }
+.invitations-submit:disabled { opacity: .65; }
+.invitations-hint { margin-top: 14px; color: #61748d; font-size: 14px; line-height: 1.55; }
+.invitations-hint strong { color: #3b4a5f; font-weight: 600; }
+
+.invitations-status, .invitations-alert { margin-top: 14px; padding: 11px 14px; border-radius: 8px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.invitations-status { background: #ecf8f1; color: #1c6b43; border: 1px solid #b8e2c9; }
+.invitations-alert { background: #fff1f1; color: #a3121f; border: 1px solid #f4c2c4; }
+.invitations-alert button { margin-left: 6px; text-decoration: underline; font-weight: 500; }
+
+.invitations-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 16px 0; }
+.invitations-filters { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: #eef1f5; }
+.invitations-filters button { padding: 8px 14px; border-radius: 7px; font-size: 14px; font-weight: 500; color: #3b4a5f; white-space: nowrap; }
+.invitations-filters button[aria-pressed="true"] { background: #fff; color: #172237; box-shadow: 0 1px 4px #17223726; }
+.invitations-filters span { margin-left: 6px; color: #61748d; font-variant-numeric: tabular-nums; }
+.invitations-search { width: min(100%, 280px); height: 42px; padding: 0 14px; border: 1px solid #d5dbe3; border-radius: 10px; font-size: 14px; background: #fff; }
+.invitations-search::placeholder { color: #8d99ab; }
+
+.invitations-empty { padding: 28px 0 8px; color: #61748d; font-size: 14px; text-align: center; }
+/* position: relative menahan label .sr-only (absolute) agar tidak melebarkan halaman. */
+.invitations-table-scroll { position: relative; overflow-x: auto; }
+.invitations-table { width: 100%; border-collapse: collapse; }
+.invitations-table thead th { padding: 12px 14px; background: #f6f8fc; color: #61748d; font-size: 12px; font-weight: 500; text-align: left; white-space: nowrap; }
+.invitations-table tbody th, .invitations-table td { padding: 14px; border-bottom: 1px solid #e7e9ed; font-size: 14px; font-weight: 400; text-align: left; vertical-align: top; }
+.invitations-table tbody tr:last-child > * { border-bottom: 0; }
+.invitations-table td { white-space: nowrap; }
+.invitations-table tbody th.invitations-email { max-width: 320px; font-weight: 500; overflow-wrap: break-word; }
+.invitations-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.invitations-badge.is-pending { background: #fff1cc; color: #7a4f00; }
+.invitations-badge.is-accepted { background: #e3f5ea; color: #1c6b43; }
+.invitations-badge.is-expired { background: #eef1f5; color: #4d5b70; }
+.invitations-badge.is-revoked { background: #fde8e8; color: #a3121f; }
+.invitations-detail { display: block; margin-top: 4px; color: #61748d; font-size: 12px; }
+.invitations-table td.invitations-actions { text-align: right; }
+.invitations-actions button { padding: 7px 12px; border: 1px solid #d5dbe3; border-radius: 8px; background: #fff; color: #2454bb; font-size: 13px; font-weight: 500; }
+.invitations-actions button + button { margin-left: 8px; }
+.invitations-actions button.is-danger { color: #a3121f; }
+.invitations-actions button:not(:disabled):hover { background: #f6f8fc; }
+.invitations-actions button:disabled { opacity: .55; }
+
+.invitations-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 18px; color: #61748d; font-size: 14px; }
+.invitations-pagination button { padding: 8px 14px; border: 1px solid #d5dbe3; border-radius: 8px; background: #fff; color: #172237; font-size: 14px; }
+.invitations-pagination button:disabled { color: #a3acb9; background: #fafbfc; }
+
+@media (max-width: 900px) { .invitations-form { grid-template-columns: minmax(0, 1fr) 170px; } .invitations-submit { grid-column: 1 / -1; margin-top: 0; } }
+@media (max-width: 640px) { .invitations-card { padding: 20px 18px 22px; } .invitations-form { grid-template-columns: 1fr; } .invitations-search { width: 100%; } .invitations-pagination { justify-content: space-between; } }

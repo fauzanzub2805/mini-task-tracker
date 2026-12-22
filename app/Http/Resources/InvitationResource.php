@@ -15,7 +15,12 @@ class InvitationResource extends JsonResource
             'email' => $this->email,
             'role' => $this->whenLoaded('role', fn () => ['id' => $this->role->id, 'name' => $this->role->name]),
             'invited_by_id' => $this->invited_by_id,
+            'invited_by' => $this->whenLoaded('invitedBy', fn () => $this->invitedBy
+                ? ['id' => $this->invitedBy->id, 'name' => $this->invitedBy->name]
+                : null),
             'status' => $this->status,
+            // status + "expired" (dihitung dari expires_at); dipakai halaman Invitation.
+            'state' => $this->state(),
             'expires_at' => $this->expires_at,
             'accepted_at' => $this->accepted_at,
             'created_at' => $this->created_at,

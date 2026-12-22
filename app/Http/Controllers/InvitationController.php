@@ -4,31 +4,54 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreInvitationRequest;
 use App\Http\Resources\InvitationResource;
+use App\Mail\InvitationMail;
 use App\Models\Invitation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class InvitationController extends Controller
 {
     /** Masa berlaku token undangan (menit). */
     public const TTL_MINUTES = 10;
 
+    /**
+     * Halaman Invitation (HTML, khusus admin) dan daftar undangan (JSON)
+     * berbagi URL. Filter `status` memakai keadaan tampilan: pending berarti
+     * masih berlaku, expired berarti pending yang sudah lewat expires_at.
+     */
     public function index(Request $request)
     {
         Gate::authorize('invitation.view');
 
-        $request->validate(['status' => ['nullable', 'in:pending,accepted,revoked']]);
+        if ($this->wantsHtml($request)) {
+            return view('dashboard');
+        }
+
+        $request->validate([
+            'status' => ['nullable', Rule::in(Invitation::STATES)],
+            'q' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $search = mb_strtolower(trim((string) $request->query('q', '')));
 
         $invitations = Invitation::query()
-            ->with('role')
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->with(['role', 'invitedBy'])
+            ->when($request->filled('status'), fn ($q) => $q->inState($request->status))
+            // Email disimpan lowercase; wildcard LIKE dari input di-escape.
+            ->when($search !== '', fn ($q) => $q->where('email', 'like', '%'.addcslashes($search, '%_\\').'%'))
             ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate(25);
 
-        return InvitationResource::collection($invitations);
+        return InvitationResource::collection($invitations)->additional([
+            'counts' => $this->counts(),
+            'ttl_minutes' => self::TTL_MINUTES,
+        ]);
     }
 
     public function store(StoreInvitationRequest $request): JsonResponse
@@ -51,13 +74,20 @@ class InvitationController extends Controller
             'accepted_at' => null,
         ])->save();
 
-        $link = url('/register?token='.$invitation->token);
-        Mail::raw(
-            "Anda diundang ke Mini Task Tracker.\n\nDaftar melalui tautan berikut (berlaku ".self::TTL_MINUTES." menit):\n{$link}\n",
-            fn ($message) => $message->to($invitation->email)->subject('Undangan Mini Task Tracker'),
-        );
+        $invitation->load(['role', 'invitedBy']);
 
-        return (new InvitationResource($invitation->load('role')))->response()->setStatusCode(201);
+        // Undangan tetap tersimpan walau email gagal terkirim; admin bisa mengirim ulang.
+        $mailSent = true;
+        try {
+            Mail::to($invitation->email)->send(new InvitationMail($invitation, $request->user(), self::TTL_MINUTES));
+        } catch (Throwable $e) {
+            report($e);
+            $mailSent = false;
+        }
+
+        return (new InvitationResource($invitation))
+            ->additional(['meta' => ['mail_sent' => $mailSent]])
+            ->response()->setStatusCode(201);
     }
 
     /** Publik: memvalidasi token sebelum form registrasi ditampilkan. */
@@ -78,6 +108,28 @@ class InvitationController extends Controller
         ]]);
     }
 
+    /**
+     * Publik: halaman registrasi dari tautan email (/register?token=...).
+     * Token diperiksa di server; tautan yang tidak berlaku tidak membocorkan
+     * email atau peran undangan.
+     */
+    public function registerPage(Request $request): Response
+    {
+        $token = (string) $request->query('token', '');
+        $invitation = $token !== '' ? Invitation::with('role')->where('token', $token)->first() : null;
+        $usable = (bool) $invitation?->isUsable();
+
+        return response()
+            ->view('auth.register', ['registerOptions' => [
+                'valid' => $usable,
+                'token' => $usable ? $token : '',
+                'email' => $usable ? $invitation->email : '',
+                'role' => $usable ? $invitation->role->name : null,
+            ]])
+            // Token ada di query string: jangan ikut terkirim sebagai Referer.
+            ->header('Referrer-Policy', 'no-referrer');
+    }
+
     /** Hanya undangan pending yang bisa dicabut. */
     public function destroy(Invitation $invitation): InvitationResource
     {
@@ -89,6 +141,26 @@ class InvitationController extends Controller
 
         $invitation->update(['status' => Invitation::STATUS_REVOKED]);
 
-        return new InvitationResource($invitation->load('role'));
+        return new InvitationResource($invitation->load(['role', 'invitedBy']));
+    }
+
+    /**
+     * Jumlah undangan per keadaan tampilan untuk tab filter.
+     *
+     * @return array<string, int>
+     */
+    private function counts(): array
+    {
+        $byStatus = Invitation::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $expired = Invitation::query()->inState(Invitation::STATE_EXPIRED)->count();
+        $pendingRows = (int) ($byStatus[Invitation::STATUS_PENDING] ?? 0);
+
+        return [
+            'all' => (int) $byStatus->sum(),
+            Invitation::STATUS_PENDING => $pendingRows - $expired,
+            Invitation::STATE_EXPIRED => $expired,
+            Invitation::STATUS_ACCEPTED => (int) ($byStatus[Invitation::STATUS_ACCEPTED] ?? 0),
+            Invitation::STATUS_REVOKED => (int) ($byStatus[Invitation::STATUS_REVOKED] ?? 0),
+        ];
     }
 }

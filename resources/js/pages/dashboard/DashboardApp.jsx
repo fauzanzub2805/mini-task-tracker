@@ -14,6 +14,7 @@ import { AiChatbot } from './AiChatbot.jsx';
 import { ProjectsPage } from '../projects/ProjectsPage.jsx';
 import { KanbanBoard } from '../kanban/KanbanBoard.jsx';
 import { GanttCalendar } from '../calendar/GanttCalendar.jsx';
+import { InvitationsPage } from '../invitations/InvitationsPage.jsx';
 import '../../../css/projects.css';
 
 const rows = [
@@ -76,6 +77,15 @@ function ProjectsIcon() {
     </svg>;
 }
 
+// Ikon amplop dengan tanda tambah; ukuran dan gaya garis sama dengan ikon sidebar lain.
+function InvitationIcon() {
+    return <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d="M21.5 11.2V7.2A2.2 2.2 0 0 0 19.3 5H4.7A2.2 2.2 0 0 0 2.5 7.2V16.8A2.2 2.2 0 0 0 4.7 19H12.6" />
+        <path d="m3.2 6.4 8.8 6.2 8.8-6.2" />
+        <path d="M18.5 14.4V21M15.2 17.7H21.8" />
+    </svg>;
+}
+
 export function DashboardApp({ user = null, notifications = [], page: initialPage = 'dashboard' }) {
     const { t, intlLocale } = useI18n();
     const page = useAppNavigation(initialPage);
@@ -84,6 +94,8 @@ export function DashboardApp({ user = null, notifications = [], page: initialPag
     const initial = initials(name);
     const role = roleText(user, t, t('common.demoRole'));
     const isDashboard = page === 'dashboard';
+    // Menu Invitation hanya untuk peran dengan izin undangan (admin); server tetap memeriksa ulang.
+    const canInvite = Boolean(user?.can?.invite);
     const [expanded, setExpanded] = useState(page !== 'projects');
     const [calendarExpanded, setCalendarExpanded] = useState(page === 'calendar' || page === 'kanban');
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -187,6 +199,8 @@ export function DashboardApp({ user = null, notifications = [], page: initialPag
 
                 <a className="dashboard-nav-item" href="/profile/messages" aria-current={page === 'messages' ? 'page' : undefined} onClick={closeMobile}><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6.2 3H13.8a3.2 3.2 0 0 1 3.2 3.2V10.3a3.2 3.2 0 0 1-3.2 3.2H9.6L6.6 17 6.2 13.5a3.2 3.2 0 0 1-3.2-3.2V6.2A3.2 3.2 0 0 1 6.2 3Z" /><path d="M17 7H17.9a3.1 3.1 0 0 1 3.1 3.1V13.3a3.1 3.1 0 0 1-3.1 3.1H17.8L18.3 20 15.3 16.4H7.1" /><circle cx="7" cy="8.25" r=".9" fill="currentColor" stroke="none" /><circle cx="10" cy="8.25" r=".9" fill="currentColor" stroke="none" /><circle cx="13" cy="8.25" r=".9" fill="currentColor" stroke="none" /></svg> {t('nav.message')}</a>
 
+                {canInvite && <a className="dashboard-nav-item" href="/invitations" aria-current={page === 'invitations' ? 'page' : undefined} onClick={closeMobile}><InvitationIcon />{t('nav.invitations')}</a>}
+
                 {user?.id ? <a className="dashboard-nav-item" href="/settings" aria-current={page === 'settings' ? 'page' : undefined} onClick={closeMobile}><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13.22 4.70 L14.60 1.93 L17.28 3.04 L16.30 5.98 L18.02 7.70 L20.96 6.72 L22.07 9.40 L19.30 10.78 L19.30 13.22 L22.07 14.60 L20.96 17.28 L18.02 16.30 L16.30 18.02 L17.28 20.96 L14.60 22.07 L13.22 19.30 L10.78 19.30 L9.40 22.07 L6.72 20.96 L7.70 18.02 L5.98 16.30 L3.04 17.28 L1.93 14.60 L4.70 13.22 L4.70 10.78 L1.93 9.40 L3.04 6.72 L5.98 7.70 L7.70 5.98 L6.72 3.04 L9.40 1.93 L10.78 4.70Z" /><circle cx="12" cy="12" r="3.1" /></svg>{t('nav.settings')}</a>
                     : <button className="dashboard-nav-item" disabled title={t('nav.settingsPreview')}><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13.22 4.70 L14.60 1.93 L17.28 3.04 L16.30 5.98 L18.02 7.70 L20.96 6.72 L22.07 9.40 L19.30 10.78 L19.30 13.22 L22.07 14.60 L20.96 17.28 L18.02 16.30 L16.30 18.02 L17.28 20.96 L14.60 22.07 L13.22 19.30 L10.78 19.30 L9.40 22.07 L6.72 20.96 L7.70 18.02 L5.98 16.30 L3.04 17.28 L1.93 14.60 L4.70 13.22 L4.70 10.78 L1.93 9.40 L3.04 6.72 L5.98 7.70 L7.70 5.98 L6.72 3.04 L9.40 1.93 L10.78 4.70Z" /><circle cx="12" cy="12" r="3.1" /></svg>{t('nav.settings')}</button>}
             </nav>
@@ -204,6 +218,7 @@ export function DashboardApp({ user = null, notifications = [], page: initialPag
                 {page === 'projects' && <ProjectsPage user={user} />}
                 {page === 'kanban' && <KanbanBoard user={user} />}
                 {page === 'calendar' && <GanttCalendar />}
+                {page === 'invitations' && <InvitationsPage user={user} />}
                 {page === 'dashboard' && <>
                     {!user?.id && <div className="dashboard-demo" role="note">{t('dashboard.demoNote')}</div>}
                     {user?.id ? <AiChatbot name={name} /> : <section id="ai-chatbot" className="dashboard-welcome" aria-labelledby="welcome-title"><h1 id="welcome-title">{t('dashboard.welcome', { name: name.split(/\s+/)[0] })}</h1><p>{t('dashboard.welcomeLead')}</p><div className="dashboard-search"><div><input aria-label={t('dashboard.searchLabel')} placeholder={t('dashboard.searchPlaceholder')} disabled /><button disabled aria-label={t('dashboard.attachDisabled')}>+</button></div><button disabled aria-label={t('dashboard.sendDisabled')}>➤</button></div><img src="/images/login-illustration.png" alt="" className="dashboard-illustration" /></section>}
