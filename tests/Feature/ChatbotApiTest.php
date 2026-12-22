@@ -51,7 +51,7 @@ class ChatbotApiTest extends ApiTestCase
         TaskAssistant::assertPrompted('halo');
     }
 
-    public function test_falls_back_to_lighter_model_when_provider_is_overloaded(): void
+    public function test_falls_back_to_second_model_when_provider_is_overloaded(): void
     {
         config(['ai.providers.gemini.key' => 'test-key', 'services.chatbot.provider' => 'gemini', 'services.chatbot.fallback_model' => 'model-cadangan']);
         $calls = 0;
@@ -69,6 +69,23 @@ class ChatbotApiTest extends ApiTestCase
             ->assertJson(['reply' => 'Jawaban dari model cadangan']);
 
         $this->assertSame(2, $calls);
+    }
+
+    public function test_only_write_tools_block_the_fallback(): void
+    {
+        $manager = $this->makeUser('manager');
+        $project = $this->makeProject($manager);
+        $assistant = new TaskAssistant($manager);
+        $this->actingAs($manager);
+        $run = fn (string $name, array $args) => collect($assistant->tools())
+            ->first(fn ($tool) => $tool->name() === $name)->handle(new ToolRequest($args));
+
+        $run('list_projects', []);
+        $run('get_project_schedule', ['project_id' => $project->id]);
+        $this->assertFalse($assistant->ranWriteTools());
+
+        $run('create_task', ['project_id' => $project->id, 'title' => 'Baru']);
+        $this->assertTrue($assistant->ranWriteTools());
     }
 
     public function test_returns_502_when_fallback_is_overloaded_too(): void

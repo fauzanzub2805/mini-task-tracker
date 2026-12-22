@@ -23,14 +23,21 @@ use Stringable;
  * (tidak disimpan di database, sesuai ERD 13 tabel).
  */
 #[MaxSteps(10)]
-#[Timeout(60)]
+#[Timeout(25)]
 class TaskAssistant implements Agent, Conversational, HasTools
 {
     use Promptable;
 
     private AppActions $actions;
 
-    private int $toolRuns = 0;
+    /** Tool yang hanya membaca data; selain ini dianggap mengubah data. */
+    private const READ_ONLY_TOOLS = [
+        'list_projects', 'get_project', 'list_tasks', 'my_tasks', 'get_task', 'list_priorities',
+        'get_schedule', 'get_project_schedule', 'list_project_members', 'search_users',
+        'list_task_comments', 'get_project_activity', 'get_task_activity',
+    ];
+
+    private int $writeRuns = 0;
 
     /**
      * @param  list<array{role: string, content: string}>  $history
@@ -72,10 +79,10 @@ class TaskAssistant implements Agent, Conversational, HasTools
         PROMPT;
     }
 
-    /** Apakah model sudah menjalankan tool (data mungkin sudah berubah). */
-    public function ranTools(): bool
+    /** Apakah model sudah menjalankan tool yang mengubah data. */
+    public function ranWriteTools(): bool
     {
-        return $this->toolRuns > 0;
+        return $this->writeRuns > 0;
     }
 
     public function messages(): iterable
@@ -223,8 +230,10 @@ class TaskAssistant implements Agent, Conversational, HasTools
                 fn (Request $r) => $a->taskActivities((int) $r['task_id'])),
         ];
 
-        return array_map(fn (ActionTool $tool) => $tool->onRun(function () {
-            $this->toolRuns++;
+        return array_map(fn (ActionTool $tool) => $tool->onRun(function () use ($tool) {
+            if (! in_array($tool->name(), self::READ_ONLY_TOOLS, true)) {
+                $this->writeRuns++;
+            }
         }), $tools);
     }
 

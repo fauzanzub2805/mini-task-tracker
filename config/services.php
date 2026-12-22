@@ -32,8 +32,9 @@ return [
     // Ganti provider cukup lewat .env, mis. CHATBOT_PROVIDER=groq.
     'chatbot' => [
         'provider' => env('CHATBOT_PROVIDER', 'gemini'),
+        // Kosong = model teringan provider (paling cepat di paket gratis).
         'model' => env('CHATBOT_MODEL'),
-        // Dipakai otomatis bila model utama penuh/kena limit (kosong = model teringan provider).
+        // Dipakai otomatis bila model utama penuh/kena limit/timeout (kosong = model bawaan provider).
         'fallback_model' => env('CHATBOT_FALLBACK_MODEL'),
     ],
 
