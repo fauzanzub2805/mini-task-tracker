@@ -2,19 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\ForgotPasswordRequest;
 use App\Http\Requests\ResetPasswordRequest;
+use App\Mail\PasswordLinkMail;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 /**
- * Lupa password (tamu) dan ganti password (Settings).
+ * Lupa password (tamu) dan ganti password (Settings). Keduanya lewat email:
+ * user menerima tautan sekali pakai lalu membuat password baru di
+ * /reset-password/{token}.
  *
  * Token reset disimpan di cache (config/auth.php, driver "cache"), sehingga
  * tidak ada tabel password_reset_tokens dan ERD tetap 13 tabel.
@@ -43,7 +47,12 @@ class PasswordController extends Controller
     public function sendResetLink(ForgotPasswordRequest $request): JsonResponse
     {
         // Status (terkirim / user tidak ada / dibatasi) sengaja tidak dibedakan.
-        Password::sendResetLink($request->only('email'));
+        try {
+            Password::sendResetLink($request->only('email'));
+        } catch (Throwable $e) {
+            // Gagal kirim (mis. SMTP mati) tidak boleh membocorkan apakah akun ada.
+            report($e);
+        }
 
         return response()->json(['message' => self::LINK_SENT]);
     }
@@ -66,13 +75,30 @@ class PasswordController extends Controller
         return response()->json(['message' => 'Your password has been reset. You can sign in now.']);
     }
 
-    public function change(ChangePasswordRequest $request): JsonResponse
+    /**
+     * Ganti password dari Settings: tautan dikirim ke email user yang sedang
+     * login, bukan memakai password lama.
+     */
+    public function sendChangeLink(Request $request): JsonResponse
     {
-        $request->user()->forceFill(['password_hash' => $request->validated('password')])->save();
+        $user = $request->user();
 
-        // ID sesi diganti setelah kredensial berubah; user tetap masuk.
-        $request->session()->regenerate();
+        try {
+            $status = Password::sendResetLink(
+                ['email' => $user->email],
+                fn (User $user, string $token) => Mail::to($user->email)
+                    ->send(new PasswordLinkMail($user, $token, PasswordLinkMail::CHANGE)),
+            );
+        } catch (Throwable $e) {
+            report($e);
 
-        return response()->json(['message' => 'Password updated.']);
+            return response()->json(['message' => 'The email could not be sent. Try again later.'], 503);
+        }
+
+        if ($status === Password::RESET_THROTTLED) {
+            return response()->json(['message' => 'A link was sent recently. Check your inbox or wait a minute.'], 429);
+        }
+
+        return response()->json(['message' => 'We sent a link to change your password to your email.', 'email' => $user->email]);
     }
 }

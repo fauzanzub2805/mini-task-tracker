@@ -60,32 +60,26 @@ it('offers a new link when the token is invalid', async () => {
     expect(screen.getByRole('link', { name: 'Request a new link' })).toHaveAttribute('href', '/forgot-password');
 });
 
-const settingsUser = { id: 1, name: 'Dewi', roles: ['staff'], settings: {} };
+const settingsUser = { id: 1, name: 'Dewi', email: 'dewi@example.com', roles: ['staff'], settings: {} };
 
-it('changes the password from Settings', async () => {
-    const fetch = vi.fn(() => respond(200, { message: 'Password updated.' }));
+it('emails a password change link from Settings', async () => {
+    const fetch = vi.fn(() => respond(200, { email: 'dewi@example.com' }));
     vi.stubGlobal('fetch', fetch);
     render(<SettingsPage user={settingsUser} />);
 
-    type('Current password', 'old-password');
-    type('New password', 'new-password-1');
-    type('Confirm new password', 'new-password-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    expect(screen.getByText('dewi@example.com')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a change link' }));
 
-    expect(await screen.findByText('Password updated.')).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith('/settings/password', expect.objectContaining({ method: 'PUT' }));
-    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(await screen.findByRole('status')).toHaveTextContent('Check dewi@example.com');
+    expect(fetch).toHaveBeenCalledWith('/settings/password/email', expect.objectContaining({ method: 'POST' }));
 });
 
-it('shows a wrong current password next to the field', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => respond(422, { errors: { current_password: ['x'] } })));
+it('explains when the change link was sent too recently', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => respond(429, {})));
     render(<SettingsPage user={settingsUser} />);
 
-    type('Current password', 'wrong-pass');
-    type('New password', 'new-password-1');
-    type('Confirm new password', 'new-password-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a change link' }));
 
-    await waitFor(() => expect(screen.getByText('The current password is incorrect.')).toBeInTheDocument());
-    expect(screen.getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('A link was sent recently'));
 });

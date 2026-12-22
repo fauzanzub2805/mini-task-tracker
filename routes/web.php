@@ -54,8 +54,9 @@ Route::middleware('auth')->group(function () {
     Route::view('/settings', 'dashboard')->name('settings');
     Route::get('/settings/preferences', [SettingsController::class, 'show'])->name('settings.show');
     Route::patch('/settings/preferences', [SettingsController::class, 'update'])->name('settings.update');
-    Route::put('/settings/password', [PasswordController::class, 'change'])
-        ->middleware('throttle:10,1')->name('settings.password');
+    // Ganti password lewat email: tautan dikirim ke email user yang login.
+    Route::post('/settings/password/email', [PasswordController::class, 'sendChangeLink'])
+        ->middleware('throttle:5,1')->name('settings.password');
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::get('/notifications', [NotificationController::class, 'index']);

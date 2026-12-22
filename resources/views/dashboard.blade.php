@@ -23,6 +23,7 @@
             'user' => $account ? [
                 'id' => $account->id,
                 'name' => $account->name,
+                'email' => $account->email,
                 'roles' => $account->getRoleNames()->values()->all(),
                 // Menu Invitation hanya untuk peran yang punya izin undangan (admin).
                 'can' => ['invite' => $account->can('invitation.view')],

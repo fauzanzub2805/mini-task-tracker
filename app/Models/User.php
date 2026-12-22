@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Mail\PasswordLinkMail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -44,6 +46,15 @@ class User extends Authenticatable
     public function getRememberTokenName(): string
     {
         return '';
+    }
+
+    /**
+     * Dipanggil password broker saat "Lupa password": kirim email bermerek
+     * dalam bahasa user (bukan notifikasi bawaan Laravel).
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        Mail::to($this->email)->send(new PasswordLinkMail($this, $token, PasswordLinkMail::RESET));
     }
 
     /**

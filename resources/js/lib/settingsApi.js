@@ -21,33 +21,20 @@ export const settingsApi = {
         return data?.data;
     },
 
-    /**
-     * Ganti password. Galat 422 dikembalikan per field (sudah diterjemahkan)
-     * lewat `error.fields` agar bisa ditampilkan di bawah input terkait.
-     */
-    async changePassword({ current_password, password, password_confirmation }) {
-        const response = await fetch('/settings/password', {
-            method: 'PUT', credentials: 'same-origin', headers: headers(),
-            body: JSON.stringify({ current_password, password, password_confirmation }),
+    /** Kirim tautan ganti password ke email user yang sedang login. */
+    async sendPasswordLink() {
+        const response = await fetch('/settings/password/email', {
+            method: 'POST', credentials: 'same-origin', headers: headers(),
         });
         const data = await response.json().catch(() => null);
         if (response.ok) return data;
-
-        let message = translate('settings.password.failed');
-        const fields = {};
-        if (response.status === 401 || response.status === 419) message = translate('settings.sessionExpired');
-        else if (response.status === 429) message = translate('settings.password.throttled');
-        else if (response.status === 422) {
-            if (data?.errors?.current_password) fields.current_password = translate('settings.password.currentWrong');
-            if (data?.errors?.password) {
-                const text = data.errors.password.join(' ');
-                fields.password = translate(/different/i.test(text) ? 'settings.password.sameAsCurrent'
-                    : /confirmation/i.test(text) ? 'settings.password.mismatch' : 'settings.password.tooShort');
-            }
-            message = translate('settings.password.checkInput');
-        }
-        const error = new ApiError(message, response.status, data);
-        error.fields = fields;
-        throw error;
+        const message = response.status === 401 || response.status === 419
+            ? translate('settings.sessionExpired')
+            : response.status === 429
+                ? translate('settings.password.throttled')
+                : response.status === 503
+                    ? translate('settings.password.mailFailed')
+                    : translate('settings.password.failed');
+        throw new ApiError(message, response.status, data);
     },
 };

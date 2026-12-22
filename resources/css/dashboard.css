@@ -249,19 +249,11 @@ html:has(.dashboard-shell) { scroll-behavior: smooth; scroll-padding-top: 100px;
 .settings-number button { padding: 0 22px; border: 1px solid #e3e7ec; border-radius: 10px; font-size: 15px; font-weight: 500; background: #fff; color: #2f6fe4; }
 .settings-number button:disabled { color: #a3acb9; background: #fafbfc; }
 .settings-card + .settings-card { margin-top: 24px; }
-.settings-section-hint { color: #61748d; font-size: 15px; line-height: 1.55; margin: -8px 0 18px; }
-.settings-password { display: grid; gap: 16px; max-width: 420px; }
-.settings-field label { display: block; font-size: 14px; font-weight: 500; color: #3b4a5f; margin-bottom: 6px; }
-.settings-field input { width: 100%; padding: 12px 14px; border: 1px solid #d5dbe3; border-radius: 10px; font-size: 16px; background: #fff; }
-.settings-field input[aria-invalid="true"] { border-color: #d64550; }
-.settings-field input:disabled { background: #f6f7f9; }
-.settings-field-error { color: #a3121f; font-size: 13px; margin-top: 6px; }
-.settings-password-actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 4px; }
-.settings-password-actions button { padding: 11px 22px; border-radius: 10px; font-size: 15px; font-weight: 500; background: #2f6fe4; color: #fff; }
-.settings-password-actions button:disabled { opacity: .6; }
-.settings-password-actions a { color: #2f6fe4; font-size: 14px; }
+.settings-password-email { color: #3b4a5f; font-size: 14px; margin-top: 8px; }
+.settings-password-send { flex-shrink: 0; padding: 11px 20px; border-radius: 10px; font-size: 15px; font-weight: 500; background: #2f6fe4; color: #fff; white-space: nowrap; }
+.settings-password-send:disabled { opacity: .6; }
 .settings-error, .settings-status { margin-top: 18px; font-size: 13px; }
 .settings-error { color: #a3121f; }
 .settings-status { color: #1c7c4a; }
-@media(max-width: 640px) { .settings-card { padding: 4px 18px 22px; }.settings-row { gap: 16px; }.settings-segmented { flex-direction: column; }.settings-number { flex-wrap: wrap; } }
+@media(max-width: 640px) { .settings-card { padding: 4px 18px 22px; }.settings-row { gap: 16px; }.settings-segmented { flex-direction: column; }.settings-number { flex-wrap: wrap; }.settings-section .settings-row:has(.settings-password-send) { flex-direction: column; } }
 @media(prefers-reduced-motion: reduce) { .settings-switch, .settings-switch span { transition: none; } }

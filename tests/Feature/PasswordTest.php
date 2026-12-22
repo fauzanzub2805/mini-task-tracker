@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\PasswordController;
+use App\Mail\PasswordLinkMail;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
 
@@ -27,48 +27,72 @@ class PasswordTest extends ApiTestCase
         $this->assertSame('cache', config('auth.passwords.users.driver'));
     }
 
-    // ---------- Ganti password (Settings) ----------
+    // ---------- Ganti password lewat email (Settings) ----------
 
-    public function test_guest_cannot_change_password(): void
+    public function test_guest_cannot_request_change_link(): void
     {
-        $this->putJson('/settings/password', [])->assertUnauthorized();
+        $this->postJson('/settings/password/email')->assertUnauthorized();
     }
 
-    public function test_user_can_change_password(): void
+    public function test_change_link_is_emailed_to_the_signed_in_user(): void
     {
+        Mail::fake();
         $user = $this->userWithPassword();
+        $user->forceFill(['locale' => 'id'])->save();
 
-        $this->actingAs($user)->putJson('/settings/password', [
-            'current_password' => 'old-password',
-            'password' => 'new-password-123',
-            'password_confirmation' => 'new-password-123',
-        ])->assertOk()->assertJsonPath('message', 'Password updated.');
+        $this->actingAs($user)->postJson('/settings/password/email')
+            ->assertOk()->assertJsonPath('email', $user->email);
 
-        $this->assertTrue(Hash::check('new-password-123', $user->refresh()->password_hash));
-        $this->assertAuthenticatedAs($user);
-    }
-
-    public function test_change_password_requires_correct_current_password(): void
-    {
-        $user = $this->userWithPassword();
-
-        $this->actingAs($user)->putJson('/settings/password', [
-            'current_password' => 'wrong-password',
-            'password' => 'new-password-123',
-            'password_confirmation' => 'new-password-123',
-        ])->assertUnprocessable()->assertJsonValidationErrors('current_password');
-
+        Mail::assertSent(PasswordLinkMail::class, function (PasswordLinkMail $mail) use ($user) {
+            return $mail->hasTo($user->email)
+                && $mail->purpose === PasswordLinkMail::CHANGE
+                && $mail->hasSubject('Ganti password Rekayasa Task Tracker')
+                && str_contains($mail->url(), '/reset-password/'.$mail->token);
+        });
+        // Password belum berubah sampai tautan dipakai.
         $this->assertTrue(Hash::check('old-password', $user->refresh()->password_hash));
     }
 
-    public function test_change_password_validates_new_password(): void
+    public function test_change_link_token_sets_a_new_password(): void
     {
+        Mail::fake();
         $user = $this->userWithPassword();
-        $send = fn (array $body) => $this->actingAs($user)->putJson('/settings/password', $body + ['current_password' => 'old-password']);
+        $this->actingAs($user)->postJson('/settings/password/email')->assertOk();
 
-        $send(['password' => 'short', 'password_confirmation' => 'short'])->assertJsonValidationErrors('password');
-        $send(['password' => 'new-password-123', 'password_confirmation' => 'different-123'])->assertJsonValidationErrors('password');
-        $send(['password' => 'old-password', 'password_confirmation' => 'old-password'])->assertJsonValidationErrors('password');
+        $token = null;
+        Mail::assertSent(PasswordLinkMail::class, function (PasswordLinkMail $mail) use (&$token) {
+            $token = $mail->token;
+
+            return true;
+        });
+
+        $this->postJson('/auth/reset-password', [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => 'changed-pass-7',
+            'password_confirmation' => 'changed-pass-7',
+        ])->assertOk();
+
+        $this->assertTrue(Hash::check('changed-pass-7', $user->refresh()->password_hash));
+    }
+
+    public function test_change_link_is_throttled(): void
+    {
+        Mail::fake();
+        $user = $this->userWithPassword();
+
+        $this->actingAs($user)->postJson('/settings/password/email')->assertOk();
+        $this->actingAs($user)->postJson('/settings/password/email')->assertStatus(429);
+
+        Mail::assertSentCount(1);
+    }
+
+    public function test_change_link_reports_mail_failure(): void
+    {
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP down'));
+        $user = $this->userWithPassword();
+
+        $this->actingAs($user)->postJson('/settings/password/email')->assertStatus(503);
     }
 
     // ---------- Lupa password ----------
@@ -85,27 +109,46 @@ class PasswordTest extends ApiTestCase
 
     public function test_reset_link_is_sent_to_registered_email(): void
     {
-        Notification::fake();
+        Mail::fake();
         $user = $this->userWithPassword();
 
         $this->postJson('/auth/forgot-password', ['email' => strtoupper($user->email)])
             ->assertOk()->assertJsonPath('message', PasswordController::LINK_SENT);
 
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
-            $url = $notification->toMail($user)->actionUrl;
-
-            return str_contains($url, '/reset-password/'.$notification->token);
+        Mail::assertSent(PasswordLinkMail::class, function (PasswordLinkMail $mail) use ($user) {
+            return $mail->hasTo($user->email)
+                && $mail->purpose === PasswordLinkMail::RESET
+                && $mail->hasSubject('Reset your Rekayasa Task Tracker password')
+                && str_contains($mail->url(), '/reset-password/'.$mail->token);
         });
+    }
+
+    public function test_reset_email_renders_with_the_link(): void
+    {
+        $user = $this->userWithPassword();
+        $mail = new PasswordLinkMail($user, 'tok123', PasswordLinkMail::RESET);
+
+        $mail->assertSeeInHtml('Set a new password');
+        $mail->assertSeeInHtml('/reset-password/tok123', false);
     }
 
     public function test_unknown_email_gets_the_same_response(): void
     {
-        Notification::fake();
+        Mail::fake();
 
         $this->postJson('/auth/forgot-password', ['email' => 'nobody@example.com'])
             ->assertOk()->assertJsonPath('message', PasswordController::LINK_SENT);
 
-        Notification::assertNothingSent();
+        Mail::assertNothingSent();
+    }
+
+    public function test_forgot_password_hides_mail_failures(): void
+    {
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP down'));
+        $user = $this->userWithPassword();
+
+        $this->postJson('/auth/forgot-password', ['email' => $user->email])
+            ->assertOk()->assertJsonPath('message', PasswordController::LINK_SENT);
     }
 
     public function test_user_can_reset_password_with_valid_token(): void
