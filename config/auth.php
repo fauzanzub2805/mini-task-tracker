@@ -93,9 +93,12 @@ return [
     */
 
     'passwords' => [
+        // ERD tidak punya tabel password_reset_tokens: token reset disimpan
+        // (dalam bentuk hash) di cache store aplikasi, bukan di database.
         'users' => [
+            'driver' => 'cache',
+            'store' => env('AUTH_PASSWORD_RESET_STORE'),
             'provider' => 'users',
-            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
             'throttle' => 60,
         ],

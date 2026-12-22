@@ -10,6 +10,7 @@ use App\Http\Controllers\DirectMessageController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LoginPageController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PriorityController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectMemberController;
@@ -31,6 +32,14 @@ Route::get('/invitations/{token}', [InvitationController::class, 'show']);
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
+// Lupa password: token reset disimpan di cache, bukan tabel (ERD tetap 13 tabel).
+Route::get('/forgot-password', [PasswordController::class, 'forgotPage'])->name('password.request');
+Route::post('/auth/forgot-password', [PasswordController::class, 'sendResetLink'])
+    ->middleware('throttle:5,1')->name('password.email');
+Route::get('/reset-password/{token}', [PasswordController::class, 'resetPage'])->name('password.reset');
+Route::post('/auth/reset-password', [PasswordController::class, 'reset'])
+    ->middleware('throttle:10,1')->name('password.update');
+
 // Perlu login (guard web, session cookie)
 Route::middleware('auth')->group(function () {
     Route::view('/dashboard', 'dashboard')->name('dashboard');
@@ -43,6 +52,8 @@ Route::middleware('auth')->group(function () {
     Route::view('/settings', 'dashboard')->name('settings');
     Route::get('/settings/preferences', [SettingsController::class, 'show'])->name('settings.show');
     Route::patch('/settings/preferences', [SettingsController::class, 'update'])->name('settings.update');
+    Route::put('/settings/password', [PasswordController::class, 'change'])
+        ->middleware('throttle:10,1')->name('settings.password');
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::get('/notifications', [NotificationController::class, 'index']);

@@ -63,3 +63,12 @@
 @media (max-width: 1050px) { .signin-content { padding: 80px 32px 45px; } .signin-brand { padding: 65px 32px; } .signin-content h1 { font-size: 26px; } }
 @media (max-width: 700px) { .signin-page { padding: 70px 16px 32px; } .signin-card { grid-template-columns: 1fr; min-height: 0; } .signin-brand { padding: 28px 20px 10px; border-right: 0; } .signin-brand > p { margin: 10px 0; font-size: 14px; } .signin-illustration { display: none; } .signin-content { padding: 22px 24px 32px; } .signin-lang { top: 10px; right: 10px; } .signin-content h1 { font-size: 24px; margin-bottom: 30px; text-align: center; } .signin-support { font-size: 14px; } .signin-notice { position: relative; grid-row: 1; left: auto; top: auto; transform: none; width: auto; max-width: none; margin: 16px; } .signin-loading { min-height: 300px; } .signin-otp-fields { gap: 12px; } .signin-otp-fields input { height: 85px; } .signin-preview { margin-bottom: 20px; } }
 @media (prefers-reduced-motion: reduce) { .signin-spinner { animation: none; } }
+
+/* Lupa / reset password */
+.signin-forgot { display: inline-block; margin-top: 10px; color: #365bff; font-size: 14px; }
+.signin-lead { color: #647794; font-size: 16px; line-height: 1.5; margin: -26px 0 28px; }
+.signin-status, .signin-alert { margin-bottom: 20px; padding: 12px 16px; border-radius: 8px; font-size: 15px; line-height: 1.45; }
+.signin-status { background: #ecf8f1; color: #1c6b43; border: 1px solid #b8e2c9; }
+.signin-alert { background: #fff1f1; color: #b4232b; border: 1px solid #f4c2c4; }
+.signin-content > a.signin-button { text-decoration: none; }
+.signin-support a { color: #365bff; }

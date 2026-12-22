@@ -16,7 +16,7 @@ function Icon({ kind }) {
         {kind === 'email' ? <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m3 6 9 6 9-6" /></> : <><rect x="4" y="10" width="16" height="12" rx="3" /><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v4" /></>}
     </svg>;
 }
-function BrandPanel() {
+export function BrandPanel() {
     const { t } = useI18n();
     return <aside className="signin-brand" aria-label="Rekayasa Task Tracker">
         <div className="signin-logo"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#444ce7" /><path d="M10 9v15m6-10v10m6-13v13" stroke="white" strokeWidth="3" strokeLinecap="round" /></svg><div><strong>Rekayasa</strong><span>Task Tracker</span></div></div>
@@ -37,7 +37,7 @@ function Support() {
     const [open, setOpen] = useState(false);
     return <footer className="signin-support">{t('login.supportPrompt')} <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>{t('login.supportAdmin')}</button>{open && <p role="status">{t('login.supportHelp')}</p>}</footer>;
 }
-function LanguageSwitch() {
+export function LanguageSwitch() {
     const { t, locale, setLocale } = useI18n();
     return <div className="signin-lang" role="group" aria-label={t('login.languageSwitch')}>
         {LOCALES.map(code => <button key={code} type="button" lang={code} title={LANGUAGE_NAMES[code]} aria-label={LANGUAGE_NAMES[code]} aria-pressed={locale === code} onClick={() => setLocale(code)}>{code.toUpperCase()}</button>)}
@@ -47,7 +47,7 @@ function CredentialsForm({ login, preview = false }) {
     const { t } = useI18n();
     return <form className="signin-form" noValidate onSubmit={preview ? e => e.preventDefault() : login.submit} aria-busy={login.loading}>
         <div className="signin-field"><label htmlFor="email">{t('login.emailLabel')}</label><div className="signin-input-wrap"><input id="email" name="email" type="email" autoComplete="username" required placeholder={t('login.emailPlaceholder')} value={login.email} onChange={e => { login.setEmail(e.target.value); login.clearFieldError('email'); }} aria-invalid={!!login.errors.email} aria-describedby={login.errors.email ? 'email-error' : undefined} /><span className="signin-input-icon"><Icon kind="email" /></span></div>{login.errors.email && <p className="signin-field-error" id="email-error">{login.errors.email}</p>}</div>
-        <div className="signin-field"><label htmlFor="password">{t('login.passwordLabel')}</label><div className="signin-input-wrap"><input id="password" name="password" type={login.showPassword ? 'text' : 'password'} autoComplete="current-password" required placeholder={t('login.passwordPlaceholder')} value={login.password} onChange={e => { login.setPassword(e.target.value); login.clearFieldError('password'); }} aria-invalid={!!login.errors.password} aria-describedby={login.errors.password ? 'password-error' : undefined} /><button className="signin-input-icon" type="button" onClick={login.togglePassword} aria-label={login.showPassword ? t('login.hidePassword') : t('login.showPassword')} aria-pressed={login.showPassword} aria-controls="password"><Icon kind="lock" /></button></div>{login.errors.password && <p className="signin-field-error" id="password-error">{login.errors.password}</p>}</div>
+        <div className="signin-field"><label htmlFor="password">{t('login.passwordLabel')}</label><div className="signin-input-wrap"><input id="password" name="password" type={login.showPassword ? 'text' : 'password'} autoComplete="current-password" required placeholder={t('login.passwordPlaceholder')} value={login.password} onChange={e => { login.setPassword(e.target.value); login.clearFieldError('password'); }} aria-invalid={!!login.errors.password} aria-describedby={login.errors.password ? 'password-error' : undefined} /><button className="signin-input-icon" type="button" onClick={login.togglePassword} aria-label={login.showPassword ? t('login.hidePassword') : t('login.showPassword')} aria-pressed={login.showPassword} aria-controls="password"><Icon kind="lock" /></button></div>{login.errors.password && <p className="signin-field-error" id="password-error">{login.errors.password}</p>}<a className="signin-forgot" href="/forgot-password">{t('login.forgotPassword')}</a></div>
         <button className="signin-button" type="submit" disabled={preview || !login.canSubmit} data-testid="login-submit">{login.retryAfter > 0 ? t('login.wait', { count: login.retryAfter }) : t('login.signIn')}</button>
         <button className="signin-google" type="button" disabled title={t('login.googleUnavailable')} aria-describedby="google-unavailable"><span className="google-mark" aria-hidden="true">G</span>{t('login.googleSignIn')}</button>
         <span id="google-unavailable" className="sr-only">{t('login.googleUnavailable')}.</span>

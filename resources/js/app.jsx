@@ -1,6 +1,7 @@
 import { StrictMode, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LoginApp } from './pages/login/LoginApp.jsx';
+import { PasswordApp } from './pages/password/PasswordApp.jsx';
 import { setLocale, storedLocale } from './lib/i18n.js';
 import '../css/login.css';
 
@@ -12,7 +13,23 @@ import '../css/login.css';
  * token/kata sandi yang disimpan di localStorage/sessionStorage; autentikasi
  * sepenuhnya memakai cookie sesi Laravel (HttpOnly).
  */
+function readOptions(el, key) {
+    try {
+        return JSON.parse(el.dataset[key] ?? '{}');
+    } catch (error) {
+        return {};
+    }
+}
+
 function bootstrap() {
+    // Halaman lupa/reset password memakai layout tamu yang sama.
+    const passwordEl = document.getElementById('password-app');
+    if (passwordEl) {
+        setLocale(storedLocale(), { persist: false });
+        createRoot(passwordEl).render(createElement(StrictMode, null, createElement(PasswordApp, readOptions(passwordEl, 'passwordApp'))));
+        return;
+    }
+
     const el = document.getElementById('login-app');
     if (!el) {
         return;

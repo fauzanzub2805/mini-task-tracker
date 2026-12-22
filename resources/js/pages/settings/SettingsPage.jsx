@@ -19,8 +19,91 @@ function Toggle({ checked, disabled, onChange, labelledBy, describedBy }) {
     ><span aria-hidden="true" /></button>;
 }
 
+const EMPTY_PASSWORDS = { current_password: '', password: '', password_confirmation: '' };
+
+/** Validasi ringan sisi klien; server tetap jadi penentu akhir. */
+export function validatePasswords(values, t) {
+    const errors = {};
+    if (!values.current_password) errors.current_password = t('settings.password.currentRequired');
+    if (values.password.length < 8) errors.password = t('settings.password.tooShort');
+    else if (values.password === values.current_password) errors.password = t('settings.password.sameAsCurrent');
+    if (!errors.password && values.password !== values.password_confirmation) errors.password_confirmation = t('settings.password.mismatch');
+    return errors;
+}
+
+function PasswordField({ id, name, label, autoComplete, value, error, disabled, onChange }) {
+    return <div className="settings-field">
+        <label htmlFor={`${id}-${name}`}>{label}</label>
+        <input
+            id={`${id}-${name}`}
+            name={name}
+            type="password"
+            autoComplete={autoComplete}
+            value={value}
+            disabled={disabled}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${id}-${name}-error` : undefined}
+            onChange={event => onChange(name, event.target.value)}
+        />
+        {error && <p className="settings-field-error" id={`${id}-${name}-error`}>{error}</p>}
+    </div>;
+}
+
+/** Ganti password: wajib password lama, password baru min. 8 karakter + konfirmasi. */
+function PasswordSection({ canEdit }) {
+    const { t } = useI18n();
+    const id = useId();
+    const [values, setValues] = useState(EMPTY_PASSWORDS);
+    const [errors, setErrors] = useState({});
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [status, setStatus] = useState('');
+
+    function change(name, value) {
+        setValues(current => ({ ...current, [name]: value }));
+        setErrors(current => ({ ...current, [name]: undefined }));
+        setStatus('');
+    }
+
+    async function submit(event) {
+        event.preventDefault();
+        setError('');
+        setStatus('');
+        const found = validatePasswords(values, t);
+        setErrors(found);
+        if (Object.keys(found).length) return;
+        setBusy(true);
+        try {
+            await settingsApi.changePassword(values);
+            setValues(EMPTY_PASSWORDS);
+            setStatus(t('settings.password.updated'));
+        } catch (failure) {
+            setErrors(failure.fields ?? {});
+            setError(failure.message || t('settings.password.failed'));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    const disabled = !canEdit || busy;
+    return <section className="settings-section" aria-labelledby={`${id}-password-title`}>
+        <h2 id={`${id}-password-title`}>{t('settings.password.title')}</h2>
+        <p className="settings-section-hint">{t('settings.password.hint')}</p>
+        <form className="settings-password" onSubmit={submit} noValidate aria-busy={busy}>
+            <PasswordField id={id} name="current_password" label={t('settings.password.current')} autoComplete="current-password" value={values.current_password} error={errors.current_password} disabled={disabled} onChange={change} />
+            <PasswordField id={id} name="password" label={t('settings.password.new')} autoComplete="new-password" value={values.password} error={errors.password} disabled={disabled} onChange={change} />
+            <PasswordField id={id} name="password_confirmation" label={t('settings.password.confirm')} autoComplete="new-password" value={values.password_confirmation} error={errors.password_confirmation} disabled={disabled} onChange={change} />
+            <div className="settings-password-actions">
+                <button type="submit" disabled={disabled}>{busy ? t('common.saving') : t('settings.password.submit')}</button>
+                <a href="/forgot-password">{t('settings.password.forgot')}</a>
+            </div>
+        </form>
+        {(error || status) && <p className={error ? 'settings-error' : 'settings-status'} role={error ? 'alert' : 'status'}>{error || status}</p>}
+    </section>;
+}
+
 /**
- * Halaman Settings: bahasa antarmuka + saluran notifikasi pribadi.
+ * Halaman Settings: bahasa antarmuka, saluran notifikasi pribadi, dan ganti password.
  * Setiap perubahan langsung disimpan; bila gagal, nilai dikembalikan.
  */
 export function SettingsPage({ user = null, onSettingsChange }) {
@@ -156,6 +239,10 @@ export function SettingsPage({ user = null, onSettingsChange }) {
             </section>
 
             {(error || status) && <p className={error ? 'settings-error' : 'settings-status'} role={error ? 'alert' : 'status'}>{error || status}</p>}
+        </div>
+
+        <div className="settings-card">
+            <PasswordSection canEdit={canEdit} />
         </div>
     </section>;
 }
